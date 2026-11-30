@@ -32,6 +32,8 @@ class ProfilePage extends ConsumerWidget {
                   const SizedBox(height: 16),
                   _buildTargetSection(context),
                   const SizedBox(height: 16),
+                  _buildNotificationSection(context),
+                  const SizedBox(height: 16),
                   _buildPrivacySection(context),
                   const SizedBox(height: 24),
                   _buildLogoutButton(context),
@@ -424,6 +426,95 @@ class ProfilePage extends ConsumerWidget {
             'Maks. 30 Menit',
             const Icon(Icons.verified, color: AppTheme.success, size: 16),
             iconColor: AppTheme.success,
+            isLast: true,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNotificationSection(BuildContext context) {
+    return SectionCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        children: [
+          SectionHeader(
+            icon: Icons.notifications_active_rounded,
+            title: 'Notifikasi & Kebiasaan',
+            subtitle: 'Pengingat batas layar & konsistensi tidur',
+            trailing: GestureDetector(
+              onTap: () => Navigator.pushNamed(context, AppRoutes.notifications),
+              child: Row(
+                children: [
+                  Text(
+                    'Kelola',
+                    style: TextStyle(
+                      color: AppTheme.primary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.arrow_forward_ios_rounded,
+                      color: AppTheme.primary, size: 12),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          _buildListItem(
+            context,
+            Icons.smartphone_rounded,
+            'BATAS LAYAR (DIGITAL SUNSET)',
+            'Peringatan 15 menit sebelum batas 30 menit',
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppTheme.accentOrange.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: const Text(
+                'Aktif',
+                style: TextStyle(color: AppTheme.accentOrange, fontSize: 10, fontWeight: FontWeight.bold),
+              ),
+            ),
+            iconColor: AppTheme.accentOrange,
+          ),
+          _buildListItem(
+            context,
+            Icons.local_fire_department_rounded,
+            'STREAK TIDUR TEPAT WAKTU',
+            'Pemberitahuan konsistensi tiap 5 hari',
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFF5252).withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: const Text(
+                'Aktif',
+                style: TextStyle(color: Color(0xFFFF5252), fontSize: 10, fontWeight: FontWeight.bold),
+              ),
+            ),
+            iconColor: const Color(0xFFFF5252),
+          ),
+          _buildListItem(
+            context,
+            Icons.emoji_events_rounded,
+            'PENCAPAIAN TARGET SIRKADIAN',
+            'Milestone 7 hari berturut-turut kualitas baik',
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppTheme.secondary.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: const Text(
+                'Aktif',
+                style: TextStyle(color: AppTheme.secondary, fontSize: 10, fontWeight: FontWeight.bold),
+              ),
+            ),
+            iconColor: AppTheme.secondary,
             isLast: true,
           ),
         ],
