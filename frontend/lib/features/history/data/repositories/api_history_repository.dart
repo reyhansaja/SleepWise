@@ -26,19 +26,27 @@ class ApiHistoryRepository implements HistoryRepository {
       throw HistoryException('Tidak bisa menghubungi server ($apiBase).\n$e');
     }
 
-    final data = res.body.isEmpty
-        ? <String, dynamic>{}
-        : jsonDecode(res.body) as Map<String, dynamic>;
-
-    if (res.statusCode != 200) {
+    final dynamic decoded;
+    try {
+      decoded = res.body.isEmpty ? <String, dynamic>{} : jsonDecode(res.body);
+    } catch (_) {
       throw HistoryException(
-        (data['error'] as String?) ?? 'Gagal memuat riwayat (${res.statusCode}).',
+        'Respons riwayat tidak valid (HTTP ${res.statusCode}).',
       );
     }
 
+    final data = decoded is Map ? decoded : <String, dynamic>{};
+
+    if (res.statusCode != 200) {
+      throw HistoryException(
+        data['error']?.toString() ?? 'Gagal memuat riwayat (${res.statusCode}).',
+      );
+    }
+
+    final rawList = decoded is List ? decoded : (data['data'] as List? ?? const []);
     return [
-      for (final row in (data['data'] as List? ?? const []))
-        if (row is Map<String, dynamic>) SleepRecord.fromJson(row),
+      for (final row in rawList)
+        if (row is Map) SleepRecord.fromJson(Map<String, dynamic>.from(row)),
     ];
   }
 }

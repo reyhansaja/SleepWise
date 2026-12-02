@@ -5,6 +5,9 @@ import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/theme/theme_provider.dart';
 import 'package:frontend/core/widgets/section_card.dart';
 import 'package:frontend/core/widgets/sleepwise_logo.dart';
+import 'package:frontend/features/auth/data/auth_service.dart';
+import 'package:frontend/features/statistics/data/statistics_provider.dart';
+import 'package:frontend/features/statistics/domain/entities/sleep_stats.dart';
 import '../../domain/entities/user_profile.dart';
 import '../providers/user_profile_provider.dart';
 import '../widgets/profile_avatar.dart';
@@ -15,6 +18,7 @@ class ProfilePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(userProfileProvider);
+    final statsAsync = ref.watch(statisticsProvider(2));
 
     return Scaffold(
       body: SafeArea(
@@ -28,13 +32,13 @@ class ProfilePage extends ConsumerWidget {
                   const SizedBox(height: 16),
                   _buildProfileCard(context, profile),
                   const SizedBox(height: 16),
-                  _buildStatsRow(context),
+                  _buildStatsRow(context, statsAsync.asData?.value ?? SleepStats.empty),
                   const SizedBox(height: 16),
                   _buildTargetSection(context),
                   const SizedBox(height: 16),
                   _buildPrivacySection(context),
                   const SizedBox(height: 24),
-                  _buildLogoutButton(context),
+                  _buildLogoutButton(context, ref),
                   const SizedBox(height: 16),
                   _buildFooter(context),
                   const SizedBox(height: 32),
@@ -233,15 +237,31 @@ class ProfilePage extends ConsumerWidget {
     );
   }
 
-  Widget _buildStatsRow(BuildContext context) {
+  Widget _buildStatsRow(BuildContext context, SleepStats stats) {
+    final hasData = stats.total > 0;
+    final score = hasData ? stats.avgConfidence.round() : 0;
+    final scoreStatus = !hasData
+        ? 'Belum ada'
+        : score >= 80
+            ? 'Optimal'
+            : score >= 60
+                ? 'Cukup'
+                : 'Perlu Perhatian';
+    final durationStr = hasData ? stats.avgDuration.toStringAsFixed(1) : '0.0';
+    final durationStatus = !hasData
+        ? 'Belum ada'
+        : stats.avgDuration >= 7.0
+            ? 'Konsisten'
+            : 'Kurang';
+
     return Row(
       children: [
         Expanded(
           child: _buildStatCard(
             context,
-            '88',
+            '$score',
             '/100',
-            'Optimal',
+            scoreStatus,
             'Skor Sirkadian',
             AppTheme.success,
             Icons.nightlight_round,
@@ -251,9 +271,9 @@ class ProfilePage extends ConsumerWidget {
         Expanded(
           child: _buildStatCard(
             context,
-            '7.4',
+            durationStr,
             ' Jam',
-            'Konsisten',
+            durationStatus,
             'Durasi Rata-rata',
             AppTheme.info,
             Icons.access_time,
@@ -263,10 +283,10 @@ class ProfilePage extends ConsumerWidget {
         Expanded(
           child: _buildStatCard(
             context,
-            '14',
-            ' Hari',
-            'Disiplin',
-            'Runtun Evaluasi',
+            '${stats.total}',
+            ' Sesi',
+            hasData ? 'Tersimpan' : 'Kosong',
+            'Total Evaluasi',
             AppTheme.accentOrange,
             Icons.local_fire_department,
           ),
@@ -594,11 +614,12 @@ class ProfilePage extends ConsumerWidget {
     );
   }
 
-  Widget _buildLogoutButton(BuildContext context) {
+  Widget _buildLogoutButton(BuildContext context, WidgetRef ref) {
     return SizedBox(
       width: double.infinity,
       child: ElevatedButton.icon(
         onPressed: () {
+          ref.read(authSessionProvider.notifier).clear();
           Navigator.pushNamedAndRemoveUntil(
             context,
             '/login',
