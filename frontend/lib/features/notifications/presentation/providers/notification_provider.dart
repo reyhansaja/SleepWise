@@ -1,30 +1,52 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../data/repositories/mock_notification_repository.dart';
+
+import '../../data/repositories/local_notification_repository.dart';
+import '../../data/services/notification_scheduler_service.dart';
 import '../../domain/entities/app_notification.dart';
 import '../../domain/entities/notification_settings.dart';
 import '../../domain/repositories/notification_repository.dart';
 
 final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
-  return MockNotificationRepository();
+  return LocalNotificationRepository();
+});
+
+final notificationSchedulerProvider =
+    Provider<NotificationSchedulerService>((ref) {
+  final service = NotificationSchedulerService();
+  ref.onDispose(service.dispose);
+  return service;
 });
 
 class NotificationListNotifier extends Notifier<List<AppNotification>> {
   late final NotificationRepository _repo;
+  late final NotificationSchedulerService _scheduler;
+  bool _alive = true;
 
   @override
   List<AppNotification> build() {
+    _alive = true;
+    ref.onDispose(() => _alive = false);
     _repo = ref.read(notificationRepositoryProvider);
+    _scheduler = ref.read(notificationSchedulerProvider);
     _init();
     return [];
   }
 
   Future<void> _init() async {
     final list = await _repo.getNotifications();
+    if (!_alive) return;
     state = list;
+  }
+
+  Future<void> addNotification(AppNotification notif) async {
+    await _repo.addNotification(notif);
+    if (!_alive) return;
+    state = [notif, ...state];
   }
 
   Future<void> markAsRead(String id) async {
     await _repo.markAsRead(id);
+    if (!_alive) return;
     state = [
       for (final n in state)
         if (n.id == id) n.copyWith(isRead: true) else n,
@@ -33,65 +55,60 @@ class NotificationListNotifier extends Notifier<List<AppNotification>> {
 
   Future<void> markAllAsRead() async {
     await _repo.markAllAsRead();
+    if (!_alive) return;
     state = [for (final n in state) n.copyWith(isRead: true)];
   }
 
   Future<void> deleteNotification(String id) async {
     await _repo.deleteNotification(id);
+    if (!_alive) return;
     state = state.where((n) => n.id != id).toList();
   }
 
   Future<void> clearAll() async {
     await _repo.clearAll();
+    if (!_alive) return;
     state = [];
   }
 
-  Future<void> triggerDigitalSunset() async {
-    final notif = AppNotification(
-      id: 'sunset_${DateTime.now().millisecondsSinceEpoch}',
-      title: 'Batas Waktu Penggunaan Layar (Digital Sunset)',
-      message:
-          'Waktu paparan layar malam tersisa 15 menit. Yuk simpan ponselmu agar produksi melatonin tidak terganggu.',
-      type: NotificationType.digitalSunset,
-      categoryLabel: 'Digital Sunset',
-      triggerReason: 'Target Layar Pra-Tidur (Maks 30 Menit)',
-      createdAt: DateTime.now(),
-      isRead: false,
-    );
-    await _repo.addNotification(notif);
-    state = [notif, ...state];
+  Future<void> _triggerImmediate(NotificationType type) async {
+    final notif = _scheduler.buildNotification(type);
+    await addNotification(notif);
+    if (!_alive) return;
+
+    final settings = ref.read(notificationSettingsProvider);
+    if (settings.pushNotificationEnabled) {
+      await _scheduler.showImmediateOsNotification(
+        id: DateTime.now().millisecondsSinceEpoch.remainder(100000),
+        notification: notif,
+      );
+    }
+    _scheduler.emitForegroundAlert(notif);
   }
 
-  Future<void> triggerStreak() async {
-    final notif = AppNotification(
-      id: 'streak_${DateTime.now().millisecondsSinceEpoch}',
-      title: 'Streak Tidur Tepat Waktu',
-      message:
-          'Keren! Kamu sudah tidur tepat waktu selama 5 hari berturut-turut. Pertahankan streak-mu malam ini!',
-      type: NotificationType.bedtimeStreak,
-      categoryLabel: 'Gamifikasi & Kebiasaan',
-      triggerReason: 'Konsistensi tidur tepat waktu 5 hari berturut-turut',
-      createdAt: DateTime.now(),
-      isRead: false,
-    );
-    await _repo.addNotification(notif);
-    state = [notif, ...state];
-  }
+  Future<void> triggerDigitalSunset() =>
+      _triggerImmediate(NotificationType.digitalSunset);
 
-  Future<void> triggerMilestone() async {
-    final notif = AppNotification(
-      id: 'milestone_${DateTime.now().millisecondsSinceEpoch}',
-      title: 'Pencapaian Target Sirkadian',
-      message:
-          'Selamat! Kualitas tidurmu masuk kategori \'Baik\' selama 7 hari berturut-turut.',
-      type: NotificationType.circadianMilestone,
-      categoryLabel: 'Milestone Sirkadian',
-      triggerReason: 'Kategori kualitas tidur \'Baik\' 7 hari berturut-turut',
-      createdAt: DateTime.now(),
-      isRead: false,
+  Future<void> triggerStreak() =>
+      _triggerImmediate(NotificationType.bedtimeStreak);
+
+  Future<void> triggerMilestone() =>
+      _triggerImmediate(NotificationType.circadianMilestone);
+
+  /// Jadwalkan notifikasi nyata untuk waktu mendatang (misal 5 detik / 1 menit).
+  Future<DateTime> scheduleTestNotification(
+    NotificationType type, {
+    Duration delay = const Duration(seconds: 5),
+  }) async {
+    final settings = ref.read(notificationSettingsProvider);
+    return _scheduler.scheduleOneShotTest(
+      type: type,
+      delay: delay,
+      pushEnabled: settings.pushNotificationEnabled,
+      onFired: (notif) async {
+        await addNotification(notif);
+      },
     );
-    await _repo.addNotification(notif);
-    state = [notif, ...state];
   }
 }
 
@@ -107,41 +124,108 @@ final unreadNotificationsCountProvider = Provider<int>((ref) {
 
 class NotificationSettingsNotifier extends Notifier<NotificationSettings> {
   late final NotificationRepository _repo;
+  late final NotificationSchedulerService _scheduler;
+  bool _alive = true;
 
   @override
   NotificationSettings build() {
+    _alive = true;
+    ref.onDispose(() => _alive = false);
     _repo = ref.read(notificationRepositoryProvider);
+    _scheduler = ref.read(notificationSchedulerProvider);
     _init();
     return const NotificationSettings();
   }
 
   Future<void> _init() async {
     final settings = await _repo.getSettings();
+    if (!_alive) return;
     state = settings;
+    await _syncSchedules(settings);
+  }
+
+  Future<void> _syncSchedules(NotificationSettings settings) async {
+    if (!_alive) return;
+    await _scheduler.syncSchedules(
+      settings,
+      onFired: (notif) async {
+        if (!_alive) return;
+        await ref.read(notificationsProvider.notifier).addNotification(notif);
+      },
+    );
+  }
+
+  Future<void> _saveAndSync(NotificationSettings updated) async {
+    await _repo.updateSettings(updated);
+    if (!_alive) return;
+    state = updated;
+    await _syncSchedules(updated);
   }
 
   Future<void> toggleDigitalSunset(bool value) async {
-    final updated = state.copyWith(digitalSunsetEnabled: value);
-    await _repo.updateSettings(updated);
-    state = updated;
+    if (value) {
+      await _scheduler.requestPermissions();
+    }
+    await _saveAndSync(state.copyWith(digitalSunsetEnabled: value));
+  }
+
+  Future<void> updateDigitalSunsetTime(int hour, int minute) async {
+    await _scheduler.requestPermissions();
+    await _saveAndSync(
+      state.copyWith(
+        digitalSunsetEnabled: true,
+        digitalSunsetHour: hour,
+        digitalSunsetMinute: minute,
+      ),
+    );
   }
 
   Future<void> toggleBedtimeStreak(bool value) async {
-    final updated = state.copyWith(bedtimeStreakEnabled: value);
-    await _repo.updateSettings(updated);
-    state = updated;
+    if (value) {
+      await _scheduler.requestPermissions();
+    }
+    await _saveAndSync(state.copyWith(bedtimeStreakEnabled: value));
+  }
+
+  Future<void> updateBedtimeStreakTime(int hour, int minute) async {
+    await _scheduler.requestPermissions();
+    await _saveAndSync(
+      state.copyWith(
+        bedtimeStreakEnabled: true,
+        bedtimeStreakHour: hour,
+        bedtimeStreakMinute: minute,
+      ),
+    );
   }
 
   Future<void> toggleCircadianMilestone(bool value) async {
-    final updated = state.copyWith(circadianMilestoneEnabled: value);
-    await _repo.updateSettings(updated);
-    state = updated;
+    if (value) {
+      await _scheduler.requestPermissions();
+    }
+    await _saveAndSync(state.copyWith(circadianMilestoneEnabled: value));
+  }
+
+  Future<void> updateCircadianMilestoneSchedule({
+    required int weekday,
+    required int hour,
+    required int minute,
+  }) async {
+    await _scheduler.requestPermissions();
+    await _saveAndSync(
+      state.copyWith(
+        circadianMilestoneEnabled: true,
+        circadianMilestoneWeekday: weekday,
+        circadianMilestoneHour: hour,
+        circadianMilestoneMinute: minute,
+      ),
+    );
   }
 
   Future<void> togglePushNotifications(bool value) async {
-    final updated = state.copyWith(pushNotificationEnabled: value);
-    await _repo.updateSettings(updated);
-    state = updated;
+    if (value) {
+      await _scheduler.requestPermissions();
+    }
+    await _saveAndSync(state.copyWith(pushNotificationEnabled: value));
   }
 }
 

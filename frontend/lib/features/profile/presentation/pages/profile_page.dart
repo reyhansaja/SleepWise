@@ -5,6 +5,7 @@ import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/theme/theme_provider.dart';
 import 'package:frontend/core/widgets/section_card.dart';
 import 'package:frontend/core/widgets/sleepwise_logo.dart';
+import '../../../notifications/presentation/providers/notification_provider.dart';
 import '../../domain/entities/user_profile.dart';
 import '../providers/user_profile_provider.dart';
 import '../widgets/profile_avatar.dart';
@@ -32,7 +33,7 @@ class ProfilePage extends ConsumerWidget {
                   const SizedBox(height: 16),
                   _buildTargetSection(context),
                   const SizedBox(height: 16),
-                  _buildNotificationSection(context),
+                  _buildNotificationSection(context, ref),
                   const SizedBox(height: 16),
                   _buildPrivacySection(context),
                   const SizedBox(height: 24),
@@ -433,7 +434,28 @@ class ProfilePage extends ConsumerWidget {
     );
   }
 
-  Widget _buildNotificationSection(BuildContext context) {
+  Widget _buildNotificationSection(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(notificationSettingsProvider);
+
+    Widget statusBadge(bool enabled, Color color, String timeText) {
+      final badgeColor = enabled ? color : Theme.of(context).colorScheme.onSurfaceVariant;
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: badgeColor.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Text(
+          enabled ? '$timeText • Aktif' : 'Nonaktif',
+          style: TextStyle(
+            color: badgeColor,
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      );
+    }
+
     return SectionCard(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -441,81 +463,70 @@ class ProfilePage extends ConsumerWidget {
           SectionHeader(
             icon: Icons.notifications_active_rounded,
             title: 'Notifikasi & Kebiasaan',
-            subtitle: 'Pengingat batas layar & konsistensi tidur',
+            subtitle: 'Pengingat terjadwal harian & mingguan',
             trailing: GestureDetector(
               onTap: () => Navigator.pushNamed(context, AppRoutes.notifications),
-              child: Row(
+              child: const Row(
                 children: [
                   Text(
-                    'Kelola',
+                    'Atur Jadwal',
                     style: TextStyle(
                       color: AppTheme.primary,
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  const Icon(Icons.arrow_forward_ios_rounded,
+                  SizedBox(width: 4),
+                  Icon(Icons.arrow_forward_ios_rounded,
                       color: AppTheme.primary, size: 12),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 16),
-          _buildListItem(
-            context,
-            Icons.smartphone_rounded,
-            'BATAS LAYAR (DIGITAL SUNSET)',
-            'Peringatan 15 menit sebelum batas 30 menit',
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppTheme.accentOrange.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: const Text(
-                'Aktif',
-                style: TextStyle(color: AppTheme.accentOrange, fontSize: 10, fontWeight: FontWeight.bold),
-              ),
+          GestureDetector(
+            onTap: () => Navigator.pushNamed(context, AppRoutes.notifications),
+            child: Column(
+              children: [
+                _buildListItem(
+                  context,
+                  Icons.smartphone_rounded,
+                  'BATAS LAYAR (DIGITAL SUNSET)',
+                  'Jadwal harian • tersisa 15 mnt sebelum tidur',
+                  statusBadge(
+                    settings.digitalSunsetEnabled,
+                    AppTheme.accentOrange,
+                    settings.digitalSunsetTimeFormatted,
+                  ),
+                  iconColor: AppTheme.accentOrange,
+                ),
+                _buildListItem(
+                  context,
+                  Icons.local_fire_department_rounded,
+                  'STREAK TIDUR TEPAT WAKTU',
+                  'Jadwal harian • jaga konsistensi tidur',
+                  statusBadge(
+                    settings.bedtimeStreakEnabled,
+                    const Color(0xFFFF5252),
+                    settings.bedtimeStreakTimeFormatted,
+                  ),
+                  iconColor: const Color(0xFFFF5252),
+                ),
+                _buildListItem(
+                  context,
+                  Icons.emoji_events_rounded,
+                  'PENCAPAIAN TARGET SIRKADIAN',
+                  'Jadwal ${settings.circadianMilestoneWeekdayLabel} • rekap kualitas baik',
+                  statusBadge(
+                    settings.circadianMilestoneEnabled,
+                    AppTheme.secondary,
+                    settings.circadianMilestoneTimeFormatted,
+                  ),
+                  iconColor: AppTheme.secondary,
+                  isLast: true,
+                ),
+              ],
             ),
-            iconColor: AppTheme.accentOrange,
-          ),
-          _buildListItem(
-            context,
-            Icons.local_fire_department_rounded,
-            'STREAK TIDUR TEPAT WAKTU',
-            'Pemberitahuan konsistensi tiap 5 hari',
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFF5252).withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: const Text(
-                'Aktif',
-                style: TextStyle(color: Color(0xFFFF5252), fontSize: 10, fontWeight: FontWeight.bold),
-              ),
-            ),
-            iconColor: const Color(0xFFFF5252),
-          ),
-          _buildListItem(
-            context,
-            Icons.emoji_events_rounded,
-            'PENCAPAIAN TARGET SIRKADIAN',
-            'Milestone 7 hari berturut-turut kualitas baik',
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppTheme.secondary.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: const Text(
-                'Aktif',
-                style: TextStyle(color: AppTheme.secondary, fontSize: 10, fontWeight: FontWeight.bold),
-              ),
-            ),
-            iconColor: AppTheme.secondary,
-            isLast: true,
           ),
         ],
       ),
