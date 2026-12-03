@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Alamat backend Flask. Timpa saat run:
 /// `flutter run --dart-define=API_BASE=http://192.168.7.2:5000/api`
@@ -33,6 +34,14 @@ class AuthUser {
         role: json['role'] as String? ?? 'user',
         token: json['token'] as String? ?? '',
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'nama_lengkap': namaLengkap,
+        'email': email,
+        'role': role,
+        'token': token,
+      };
 }
 
 class AuthException implements Exception {
@@ -86,13 +95,46 @@ class AuthApi {
 
 final authApiProvider = Provider<AuthApi>((ref) => AuthApi());
 
+const _sessionKey = 'sleepwise_auth_session';
+
+/// Di-override di `main.dart` dengan sesi tersimpan dari `SharedPreferences`.
+final initialAuthUserProvider = Provider<AuthUser?>((ref) => null);
+
 /// Sesi login. Null = belum login.
 final authSessionProvider = NotifierProvider<AuthSession, AuthUser?>(AuthSession.new);
 
 class AuthSession extends Notifier<AuthUser?> {
   @override
-  AuthUser? build() => null;
+  AuthUser? build() => ref.watch(initialAuthUserProvider);
 
-  void set(AuthUser? user) => state = user;
-  void clear() => state = null;
+  static AuthUser? loadSaved(SharedPreferences prefs) {
+    final raw = prefs.getString(_sessionKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        final user = AuthUser.fromJson(decoded);
+        return user.token.isNotEmpty ? user : null;
+      }
+    } catch (_) {
+      // Abaikan data korup dan mulai sesi baru.
+    }
+    return null;
+  }
+
+  void set(AuthUser? user) {
+    state = user;
+    SharedPreferences.getInstance().then((prefs) {
+      if (user == null) {
+        prefs.remove(_sessionKey);
+      } else {
+        prefs.setString(_sessionKey, jsonEncode(user.toJson()));
+      }
+    });
+  }
+
+  void clear() {
+    state = null;
+    SharedPreferences.getInstance().then((prefs) => prefs.remove(_sessionKey));
+  }
 }

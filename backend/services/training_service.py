@@ -23,6 +23,7 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import StratifiedKFold, cross_validate, train_test_split
 from sklearn.pipeline import Pipeline
+from sklearn.utils import resample
 
 from config import PROJECT_DIR, Config
 from database import db
@@ -247,6 +248,44 @@ def _feature_ranges(X) -> dict:
     return ranges
 
 
+def _balance_training_data(X_train, y_train, strategy: str, random_state: int):
+    """Seimbangkan distribusi kelas pada data latih saja agar data uji tetap murni."""
+    if strategy not in {"oversample", "undersample", "none"}:
+        raise TrainingError("balance_strategy harus salah satu dari: oversample, undersample, none.")
+    if strategy == "none":
+        return X_train, y_train
+
+    counts = y_train.value_counts()
+    if counts.nunique() <= 1:
+        return X_train, y_train
+
+    target_n = int(counts.max() if strategy == "oversample" else counts.min())
+    x_parts = []
+    y_parts = []
+    for cls in sorted(counts.index):
+        mask = y_train == cls
+        x_cls = X_train[mask]
+        y_cls = y_train[mask]
+        if len(x_cls) == target_n:
+            x_parts.append(x_cls)
+            y_parts.append(y_cls)
+        else:
+            x_res, y_res = resample(
+                x_cls,
+                y_cls,
+                replace=(strategy == "oversample"),
+                n_samples=target_n,
+                random_state=random_state,
+            )
+            x_parts.append(x_res)
+            y_parts.append(y_res)
+
+    x_bal = pd.concat(x_parts, axis=0, ignore_index=True)
+    y_bal = pd.concat(y_parts, axis=0, ignore_index=True)
+    shuffled_idx = y_bal.sample(frac=1.0, random_state=random_state).index
+    return x_bal.iloc[shuffled_idx].reset_index(drop=True), y_bal.iloc[shuffled_idx].reset_index(drop=True)
+
+
 def run_training(dataset_id: str, target_column: str | None = None, params: dict | None = None) -> dict:
     params = params or {}
     started = time.perf_counter()
@@ -262,13 +301,28 @@ def run_training(dataset_id: str, target_column: str | None = None, params: dict
     folds = int(params.get("folds", 5))
     if not 2 <= folds <= 10:
         raise TrainingError("folds harus antara 2 dan 10.")
-    if y.value_counts().min() < folds:
-        folds = max(2, int(y.value_counts().min()))
+    balance_strategy = str(params.get("balance_strategy", "undersample")).strip().lower()
+    dataset_distribution_before = {str(k): int(v) for k, v in y.value_counts().sort_index().items()}
+
+    if balance_strategy == "undersample":
+        # Undersampling aman dilakukan sebelum split (hanya membuang data mayoritas, tanpa duplikasi).
+        X, y = _balance_training_data(X, y, "undersample", random_state)
+
+    dataset_distribution_after = {str(k): int(v) for k, v in y.value_counts().sort_index().items()}
 
     stratify = y if y.value_counts().min() >= 2 else None
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=test_size, random_state=random_state, stratify=stratify
     )
+    train_distribution_before = {str(k): int(v) for k, v in y_train.value_counts().sort_index().items()}
+    if balance_strategy == "oversample":
+        X_train, y_train = _balance_training_data(X_train, y_train, "oversample", random_state)
+    elif balance_strategy not in {"undersample", "none"}:
+        raise TrainingError("balance_strategy harus salah satu dari: undersample, oversample, none.")
+    train_distribution_after = {str(k): int(v) for k, v in y_train.value_counts().sort_index().items()}
+
+    if y_train.value_counts().min() < folds:
+        folds = max(2, int(y_train.value_counts().min()))
 
     preprocessor = preprocessing_module().build_preprocessor(prepared["categorical"], prepared["numerical"])
     pipeline_for = lambda estimator: Pipeline([("preprocessor", preprocessor), ("model", estimator)])  # noqa: E731
@@ -332,8 +386,13 @@ def run_training(dataset_id: str, target_column: str | None = None, params: dict
         "classes": labels,
         "feature_ranges": _feature_ranges(X),
         "split": {"test_size": test_size, "random_state": random_state, "folds": folds,
+                  "balance_strategy": balance_strategy,
+                  "dataset_distribution_before": dataset_distribution_before,
+                  "dataset_distribution_after": dataset_distribution_after,
+                  "train_distribution_before": train_distribution_before,
+                  "train_distribution_after": train_distribution_after,
                   "train_rows": int(len(X_train)), "test_rows": int(len(X_test))},
-        "params": {k: params.get(k) for k in ("n_estimators", "max_depth", "min_samples_leaf")},
+        "params": {k: params.get(k) for k in ("n_estimators", "max_depth", "min_samples_leaf", "balance_strategy")},
         "models": results,
         "selected_model": selected,
         "duration_ms": int((time.perf_counter() - started) * 1000),

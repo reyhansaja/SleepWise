@@ -69,7 +69,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Registrasi berhasil. Selamat datang!')),
       );
-      Navigator.pushReplacementNamed(context, '/main');
+      Navigator.pushNamedAndRemoveUntil(context, '/main', (route) => false);
     } on AuthException catch (e) {
       if (!mounted) return;
       setState(() => _error = e.message);
