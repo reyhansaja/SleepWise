@@ -193,5 +193,50 @@ void main() {
 
       expect(find.text('Pencapaian Target Sirkadian'), findsOneWidget);
     });
+
+    testWidgets(
+      'Double-tapping schedule chip and hour inside TimePicker does not crash',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2340);
+        tester.view.devicePixelRatio = 3.0;
+        tester.view.viewInsets = const FakeViewPadding(bottom: 1050);
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+          tester.view.resetViewInsets();
+        });
+
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(
+              home: NotificationPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Tap chip jadwal dua kali dengan cepat: hanya satu TimePickerDialog terbuka.
+        final chip = find.text('Harian 22:45');
+        await tester.tap(chip);
+        await tester.tap(chip, warnIfMissed: false);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(TimePickerDialog), findsOneWidget);
+
+        // Double tap angka jam di dalam TimePickerDialog: tidak boleh error BoxConstraints.
+        final hourText = find.descendant(
+          of: find.byType(TimePickerDialog),
+          matching: find.text('10'),
+        );
+        expect(hourText, findsOneWidget);
+        await tester.tap(hourText);
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tap(hourText);
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(TimePickerDialog), findsOneWidget);
+      },
+    );
   });
 }

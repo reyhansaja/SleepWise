@@ -1,0 +1,18 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Bulan sabit SleepWise (latar transparan, monokrom putih sesuai standar Android) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12.34,2.02C6.59,1.82 2,6.42 2,12c0,5.52 4.48,10 10,10c3.71,0 6.93,-2.02 8.66,-5.02c-7.51,-0.25 -12.09,-8.43 -8.32,-14.96z" />
+    <!-- Bintang kecil kanan atas -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M18.5,3.5L19.15,5.35L21,6L19.15,6.65L18.5,8.5L17.85,6.65L16,6L17.85,5.35Z" />
+    <!-- Bintang kecil kanan tengah -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M15.5,9.5L15.9,10.6L17,11L15.9,11.4L15.5,12.5L15.1,11.4L14,11L15.1,10.6Z" />
+</vector>
