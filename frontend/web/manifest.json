@@ -1,6 +1,6 @@
 {
-    "name": "frontend",
-    "short_name": "frontend",
+    "name": "SleepWise",
+    "short_name": "SleepWise",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
