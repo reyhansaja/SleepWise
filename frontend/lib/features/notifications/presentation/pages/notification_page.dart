@@ -14,6 +14,7 @@ class NotificationPage extends ConsumerStatefulWidget {
 
 class _NotificationPageState extends ConsumerState<NotificationPage> {
   int _selectedFilterIndex = 0; // 0: Semua, 1: Belum Dibaca, 2: Sirkadian & Gamifikasi
+  bool _isPickingTime = false;
 
   @override
   Widget build(BuildContext context) {
@@ -38,14 +39,17 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
       appBar: AppBar(
         title: Row(
           children: [
-            const Text(
-              'Notifikasi',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+            const Flexible(
+              child: Text(
+                'Notifikasi',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+              ),
             ),
             if (unreadCount > 0) ...[
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
                   color: AppTheme.primary,
                   borderRadius: BorderRadius.circular(12),
@@ -54,7 +58,7 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                   '$unreadCount baru',
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 11,
+                    fontSize: 10.5,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -67,11 +71,6 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
             tooltip: 'Uji & Jadwalkan Notifikasi',
             icon: const Icon(Icons.schedule_send_rounded),
             onPressed: () => _showSimulationDialog(context),
-          ),
-          IconButton(
-            tooltip: 'Atur Jadwal',
-            icon: const Icon(Icons.tune_rounded),
-            onPressed: () => _showSettingsSheet(context),
           ),
           PopupMenuButton<String>(
             tooltip: 'Opsi Notifikasi',
@@ -231,14 +230,17 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                     : colors.onSurfaceVariant,
               ),
               const SizedBox(width: 6),
-              Text(
-                settings.pushNotificationEnabled
-                    ? 'Jadwal Otomatis Aktif (Ketuk untuk ubah jam)'
-                    : 'Notifikasi Sistem Nonaktif',
-                style: TextStyle(
-                  color: colors.onSurfaceVariant,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
+              Expanded(
+                child: Text(
+                  settings.pushNotificationEnabled
+                      ? 'Jadwal Otomatis Aktif (Ketuk untuk ubah jam)'
+                      : 'Notifikasi Sistem Nonaktif',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -283,11 +285,39 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
     );
   }
 
+  Future<TimeOfDay?> _showSafeTimePicker({
+    required BuildContext context,
+    required TimeOfDay initialTime,
+    required String helpText,
+  }) async {
+    if (_isPickingTime) return null;
+    _isPickingTime = true;
+    try {
+      return await showTimePicker(
+        context: context,
+        initialTime: initialTime,
+        helpText: helpText,
+        // Hindari mode input teks otomatis saat double-tap angka agar
+        // TimePickerDialog tidak mengalami constraint 216 <= h <= 204 saat keyboard muncul.
+        initialEntryMode: TimePickerEntryMode.dialOnly,
+        builder: (pickerContext, child) {
+          return MediaQuery.removeViewInsets(
+            removeBottom: true,
+            context: pickerContext,
+            child: child!,
+          );
+        },
+      );
+    } finally {
+      _isPickingTime = false;
+    }
+  }
+
   Future<void> _pickDigitalSunsetTime(
     BuildContext context,
     NotificationSettings settings,
   ) async {
-    final picked = await showTimePicker(
+    final picked = await _showSafeTimePicker(
       context: context,
       initialTime: TimeOfDay(
         hour: settings.digitalSunsetHour,
@@ -313,7 +343,7 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
     BuildContext context,
     NotificationSettings settings,
   ) async {
-    final picked = await showTimePicker(
+    final picked = await _showSafeTimePicker(
       context: context,
       initialTime: TimeOfDay(
         hour: settings.bedtimeStreakHour,
@@ -339,7 +369,7 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
     BuildContext context,
     NotificationSettings settings,
   ) async {
-    final picked = await showTimePicker(
+    final picked = await _showSafeTimePicker(
       context: context,
       initialTime: TimeOfDay(
         hour: settings.circadianMilestoneHour,
@@ -495,22 +525,31 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                   children: [
                     Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: badgeColor.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            item.categoryLabel,
-                            style: TextStyle(
-                              color: badgeColor,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: badgeColor.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                item.categoryLabel,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: badgeColor,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: 8),
                         Text(
                           item.timeAgo,
                           style: TextStyle(
@@ -884,7 +923,7 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                   hour: (now.minute == 59 ? (now.hour + 1) % 24 : now.hour),
                   minute: (now.minute + 1) % 60,
                 );
-                final picked = await showTimePicker(
+                final picked = await _showSafeTimePicker(
                   context: context,
                   initialTime: nextMinute,
                   helpText: 'Pilih Jam Muncul Uji Notifikasi',
@@ -1159,8 +1198,8 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
   Widget _buildEmptyState(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

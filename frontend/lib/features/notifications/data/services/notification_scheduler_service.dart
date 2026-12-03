@@ -20,6 +20,8 @@ class NotificationSchedulerService {
     'sleepwise_digital_sunset',
     'Digital Sunset & Batas Layar',
     channelDescription: 'Pengingat waktu paparan layar malam sebelum tidur',
+    icon: 'ic_stat_sleepwise',
+    color: Color(0xFFFF9F43),
     importance: Importance.max,
     priority: Priority.high,
     playSound: true,
@@ -30,6 +32,8 @@ class NotificationSchedulerService {
     'sleepwise_bedtime_streak',
     'Streak Tidur Tepat Waktu',
     channelDescription: 'Pengingat menjaga konsistensi jam tidur harian',
+    icon: 'ic_stat_sleepwise',
+    color: Color(0xFFFF5252),
     importance: Importance.high,
     priority: Priority.high,
     playSound: true,
@@ -40,6 +44,8 @@ class NotificationSchedulerService {
     'sleepwise_circadian_milestone',
     'Pencapaian Target Sirkadian',
     channelDescription: 'Laporan pencapaian target ritme sirkadian mingguan',
+    icon: 'ic_stat_sleepwise',
+    color: Color(0xFF4ECDC4),
     importance: Importance.high,
     priority: Priority.high,
     playSound: true,
@@ -97,7 +103,7 @@ class NotificationSchedulerService {
     _ensureTimezoneInitialized();
     if (_initialized) return;
 
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings = AndroidInitializationSettings('ic_stat_sleepwise');
     const darwinSettings = DarwinInitializationSettings(
       requestAlertPermission: true,
       requestBadgePermission: true,
