@@ -1,14 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'core/navigation/app_routes.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart'; // import provider tema global Anda
+import 'features/auth/data/auth_service.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prefs = await SharedPreferences.getInstance();
+  final savedUser = AuthSession.loadSaved(prefs);
+
   runApp(
     // Wajib dibungkus ProviderScope agar Riverpod aktif secara global
-    const ProviderScope(
-      child: SleepWiseApp(),
+    ProviderScope(
+      overrides: [
+        initialAuthUserProvider.overrideWithValue(savedUser),
+      ],
+      child: SleepWiseApp(
+        initialRoute: savedUser != null ? AppRoutes.main : AppRoutes.initialRoute,
+      ),
     ),
   );
 }
