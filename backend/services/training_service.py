@@ -23,6 +23,7 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import StratifiedKFold, cross_validate, train_test_split
 from sklearn.pipeline import Pipeline
+from sklearn.utils import resample
 
 from config import PROJECT_DIR, Config
 from database import db
@@ -178,12 +179,12 @@ def _models(params: dict) -> dict:
     from sklearn.ensemble import RandomForestClassifier
     from sklearn.tree import DecisionTreeClassifier
 
-    shared = {
+    shared: dict = {
         "random_state": int(params.get("random_state", 42)),
         "min_samples_leaf": int(params.get("min_samples_leaf", 1)),
     }
     max_depth = params.get("max_depth")
-    shared: dict = {"max_depth": int(max_depth) if max_depth not in (None, "", "None") else None}
+    shared["max_depth"] = int(max_depth) if max_depth not in (None, "", "None") else None
 
     return {
         "random_forest": {
@@ -233,6 +234,58 @@ def _feature_importance(preprocessor, categorical, numerical, values, top: int =
     return [{"feature": k, "importance": round(v, 4)} for k, v in ranked]
 
 
+def _feature_ranges(X) -> dict:
+    """Rentang nilai tiap fitur di data latih, dipakai endpoint prediksi untuk
+    memperingatkan input di luar wilayah yang pernah dilihat model."""
+    ranges: dict = {}
+    for col in X.columns:
+        series = X[col]
+        if str(series.dtype) in {"object", "category"}:
+            ranges[col] = {"type": "categorical", "values": sorted(map(str, series.dropna().unique()))}
+        else:
+            ranges[col] = {"type": "numeric", "min": round(float(series.min()), 4),
+                           "max": round(float(series.max()), 4)}
+    return ranges
+
+
+def _balance_training_data(X_train, y_train, strategy: str, random_state: int):
+    """Seimbangkan distribusi kelas pada data latih saja agar data uji tetap murni."""
+    if strategy not in {"oversample", "undersample", "none"}:
+        raise TrainingError("balance_strategy harus salah satu dari: oversample, undersample, none.")
+    if strategy == "none":
+        return X_train, y_train
+
+    counts = y_train.value_counts()
+    if counts.nunique() <= 1:
+        return X_train, y_train
+
+    target_n = int(counts.max() if strategy == "oversample" else counts.min())
+    x_parts = []
+    y_parts = []
+    for cls in sorted(counts.index):
+        mask = y_train == cls
+        x_cls = X_train[mask]
+        y_cls = y_train[mask]
+        if len(x_cls) == target_n:
+            x_parts.append(x_cls)
+            y_parts.append(y_cls)
+        else:
+            x_res, y_res = resample(
+                x_cls,
+                y_cls,
+                replace=(strategy == "oversample"),
+                n_samples=target_n,
+                random_state=random_state,
+            )
+            x_parts.append(x_res)
+            y_parts.append(y_res)
+
+    x_bal = pd.concat(x_parts, axis=0, ignore_index=True)
+    y_bal = pd.concat(y_parts, axis=0, ignore_index=True)
+    shuffled_idx = y_bal.sample(frac=1.0, random_state=random_state).index
+    return x_bal.iloc[shuffled_idx].reset_index(drop=True), y_bal.iloc[shuffled_idx].reset_index(drop=True)
+
+
 def run_training(dataset_id: str, target_column: str | None = None, params: dict | None = None) -> dict:
     params = params or {}
     started = time.perf_counter()
@@ -248,13 +301,28 @@ def run_training(dataset_id: str, target_column: str | None = None, params: dict
     folds = int(params.get("folds", 5))
     if not 2 <= folds <= 10:
         raise TrainingError("folds harus antara 2 dan 10.")
-    if y.value_counts().min() < folds:
-        folds = max(2, int(y.value_counts().min()))
+    balance_strategy = str(params.get("balance_strategy", "undersample")).strip().lower()
+    dataset_distribution_before = {str(k): int(v) for k, v in y.value_counts().sort_index().items()}
+
+    if balance_strategy == "undersample":
+        # Undersampling aman dilakukan sebelum split (hanya membuang data mayoritas, tanpa duplikasi).
+        X, y = _balance_training_data(X, y, "undersample", random_state)
+
+    dataset_distribution_after = {str(k): int(v) for k, v in y.value_counts().sort_index().items()}
 
     stratify = y if y.value_counts().min() >= 2 else None
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=test_size, random_state=random_state, stratify=stratify
     )
+    train_distribution_before = {str(k): int(v) for k, v in y_train.value_counts().sort_index().items()}
+    if balance_strategy == "oversample":
+        X_train, y_train = _balance_training_data(X_train, y_train, "oversample", random_state)
+    elif balance_strategy not in {"undersample", "none"}:
+        raise TrainingError("balance_strategy harus salah satu dari: undersample, oversample, none.")
+    train_distribution_after = {str(k): int(v) for k, v in y_train.value_counts().sort_index().items()}
+
+    if y_train.value_counts().min() < folds:
+        folds = max(2, int(y_train.value_counts().min()))
 
     preprocessor = preprocessing_module().build_preprocessor(prepared["categorical"], prepared["numerical"])
     pipeline_for = lambda estimator: Pipeline([("preprocessor", preprocessor), ("model", estimator)])  # noqa: E731
@@ -316,9 +384,15 @@ def run_training(dataset_id: str, target_column: str | None = None, params: dict
         "numerical_features": prepared["numerical"],
         "rows": prepared["rows"],
         "classes": labels,
+        "feature_ranges": _feature_ranges(X),
         "split": {"test_size": test_size, "random_state": random_state, "folds": folds,
+                  "balance_strategy": balance_strategy,
+                  "dataset_distribution_before": dataset_distribution_before,
+                  "dataset_distribution_after": dataset_distribution_after,
+                  "train_distribution_before": train_distribution_before,
+                  "train_distribution_after": train_distribution_after,
                   "train_rows": int(len(X_train)), "test_rows": int(len(X_test))},
-        "params": {k: params.get(k) for k in ("n_estimators", "max_depth", "min_samples_leaf")},
+        "params": {k: params.get(k) for k in ("n_estimators", "max_depth", "min_samples_leaf", "balance_strategy")},
         "models": results,
         "selected_model": selected,
         "duration_ms": int((time.perf_counter() - started) * 1000),
@@ -384,12 +458,20 @@ def promote(run_id: str, model_key: str) -> dict:
     model_dir.mkdir(parents=True, exist_ok=True)
     backup_dir = model_dir / "runs" / "_previous"
     backup_dir.mkdir(parents=True, exist_ok=True)
+    previous_ranges: dict = {}
+    previous_meta = model_dir / "selected_model_metadata.json"
+    if previous_meta.exists():
+        try:
+            previous_ranges = json.loads(previous_meta.read_text(encoding="utf-8")).get("feature_ranges", {})
+        except (OSError, ValueError):
+            previous_ranges = {}
     for name in ("selected_pipeline.joblib", "selected_model_metadata.json"):
         current = model_dir / name
         if current.exists():
             current.replace(backup_dir / name)
 
-    joblib.dump(joblib.load(info["artifact_path"]), model_dir / "selected_pipeline.joblib")
+    pipeline = joblib.load(info["artifact_path"])
+    joblib.dump(pipeline, model_dir / "selected_pipeline.joblib")
     payload = {
         "model_key": model_key,
         "model_name": info["model_name"],
@@ -399,7 +481,8 @@ def promote(run_id: str, model_key: str) -> dict:
         "classes": metadata["classes"],
         "categorical_features": metadata["categorical_features"],
         "numerical_features": metadata["numerical_features"],
-        "all_feature_names": _feature_names(metadata),
+        "feature_ranges": metadata.get("feature_ranges") or previous_ranges,
+        "all_feature_names": _feature_names(pipeline),
         "cv": info["cv"],
         "test_metrics": {k: v for k, v in info["test"].items()
                          if k not in ("confusion_matrix", "report")},
@@ -432,17 +515,11 @@ def promote(run_id: str, model_key: str) -> dict:
     return payload
 
 
-def _feature_names(metadata: dict) -> list[str]:
-    """Hitung ulang nama fitur hasil one-hot (harus sama urutannya dengan preprocessor)."""
-    pre = preprocessing_module()
-    preprocessor = pre.build_preprocessor(metadata["categorical_features"], metadata["numerical_features"])
-    # preprocessor belum di-fit; ambil nama kategori unik dari dataset agar konsisten
-    import pandas as pd
+def _feature_names(pipeline) -> list[str]:
+    """Nama fitur hasil one-hot, diambil dari preprocessor yang sudah ter-fit.
 
-    df = pd.read_csv(dataset_path(metadata["dataset_id"]))
-    prepared = prepare(df, metadata["target_column"])
-    preprocessor.fit(prepared["X"])
-    cat_names = preprocessor.named_transformers_["cat"].get_feature_names_out(
-        metadata["categorical_features"]
-    ).tolist()
-    return cat_names + metadata["numerical_features"]
+    Membaca dari pipeline (bukan membangun ulang preprocessor dari dataset) supaya
+    promote tidak butuh ulang file upload maupun matplotlib dari 01_preprocessing.
+    """
+    preprocessor = pipeline.named_steps["preprocessor"]
+    return [str(name).split("__", 1)[-1] for name in preprocessor.get_feature_names_out()]

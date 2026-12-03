@@ -1,6 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend/core/navigation/app_routes.dart';
+import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/theme/theme_provider.dart';
+import 'package:frontend/core/widgets/sleepwise_logo.dart';
+import '../../../notifications/domain/entities/app_notification.dart';
+import '../../../notifications/presentation/providers/notification_provider.dart';
+import '../../../history/domain/entities/sleep_record.dart';
+import '../../../history/presentation/pages/history_page.dart';
+import '../../../profile/presentation/providers/user_profile_provider.dart';
+import '../../../profile/presentation/widgets/profile_avatar.dart';
+import '../../../statistics/domain/entities/sleep_stats.dart';
 
 const _mint = Color(0xFF43DFAE);
 const _orange = Color(0xFFFFB34D);
@@ -51,7 +61,16 @@ class _DashboardViewState extends State<DashboardView> {
                       width: contentWidth,
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-                        child: const _DashboardContent(),
+                        child: _DashboardContent(
+                          onProfileTap: () {
+                            if (widget.onTabSelected != null) {
+                              widget.onTabSelected!(4);
+                            } else {
+                              Navigator.pushNamed(context, AppRoutes.profile);
+                            }
+                          },
+                          onTabSelected: widget.onTabSelected,
+                        ),
                       ),
                     ),
                   );
@@ -74,17 +93,36 @@ class _DashboardViewState extends State<DashboardView> {
 }
 
 // Bagian ini berisi urutan kartu utama seperti pada rancangan dashboard.
-class _DashboardContent extends StatelessWidget {
-  const _DashboardContent();
+class _DashboardContent extends ConsumerWidget {
+  final VoidCallback? onProfileTap;
+  final ValueChanged<int>? onTabSelected;
+
+  const _DashboardContent({this.onProfileTap, this.onTabSelected});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
+    final profile = ref.watch(userProfileProvider);
+    final historyAsync = ref.watch(historyProvider);
+    final records = historyAsync.asData?.value ?? const <SleepRecord>[];
+    final latest = records.isNotEmpty ? records.first : null;
+    final stats = SleepStats.fromRecords(records);
+    final greeting = getGreeting();
+    final firstName = getFirstName(profile.fullName);
+
+    final subtitle = switch (latest?.quality) {
+      'Good' => 'Kualitas istirahatmu terakhir tergolong baik.',
+      'Average' => 'Kualitas tidurmu cukup, masih bisa ditingkatkan.',
+      'Poor' => 'Kualitas tidurmu terakhir perlu perhatian lebih.',
+      _ => historyAsync.isLoading
+          ? 'Memuat ringkasan tidur dari server...'
+          : 'Belum ada riwayat prediksi. Yuk cek kualitas tidurmu!',
+    };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _DashboardHeader(),
+        _DashboardHeader(onProfileTap: onProfileTap),
         const SizedBox(height: 18),
         Text(
           _formattedToday(),
@@ -97,7 +135,7 @@ class _DashboardContent extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Text(
-          'Selamat Pagi, Sarah! ✨',
+          '$greeting, $firstName! ✨',
           style: TextStyle(
             color: colors.onSurface,
             fontSize: 29,
@@ -108,15 +146,34 @@ class _DashboardContent extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          'Kualitas istirahatmu tadi malam tergolong prima.',
+          subtitle,
           style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 16),
+        const _ActiveNotificationBanner(),
+        const SizedBox(height: 16),
         const _SleepSummaryCard(),
         const SizedBox(height: 28),
-        const _PredictionBanner(),
+        _PredictionBanner(
+          onTap: () {
+            if (onTabSelected != null) {
+              onTabSelected!(1);
+            } else {
+              Navigator.pushNamed(context, AppRoutes.predict);
+            }
+          },
+        ),
         const SizedBox(height: 26),
-        const _StatisticsSection(),
+        _StatisticsSection(
+          stats: stats,
+          onDetailTap: () {
+            if (onTabSelected != null) {
+              onTabSelected!(3);
+            } else {
+              Navigator.pushNamed(context, AppRoutes.statistics);
+            }
+          },
+        ),
         const SizedBox(height: 25),
         const _RoutineCard(),
         const SizedBox(height: 20),
@@ -128,24 +185,19 @@ class _DashboardContent extends StatelessWidget {
 
 // Header menampilkan identitas aplikasi dan avatar pengguna.
 class _DashboardHeader extends ConsumerWidget {
-  const _DashboardHeader();
+  final VoidCallback? onProfileTap;
+
+  const _DashboardHeader({this.onProfileTap});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
     final isDarkMode = colors.brightness == Brightness.dark;
+    final profile = ref.watch(userProfileProvider);
 
     return Row(
       children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: const Color(0xFF252C53),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Icon(Icons.nights_stay_rounded, color: _mint, size: 21),
-        ),
+        const SleepWiseLogo(size: 36, borderRadius: 12),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -160,7 +212,7 @@ class _DashboardHeader extends ConsumerWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              SizedBox(height: 3),
+              const SizedBox(height: 3),
               Text(
                 'Dashboard',
                 style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11),
@@ -178,33 +230,220 @@ class _DashboardHeader extends ConsumerWidget {
             color: isDarkMode ? const Color(0xFF60A5FA) : Colors.amber,
           ),
         ),
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: colors.outline, width: 2),
-            gradient: const LinearGradient(
-              colors: [Color(0xFFF5D4B3), Color(0xFF8CA2BC)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+        Consumer(
+          builder: (context, ref, _) {
+            final unreadCount = ref.watch(unreadNotificationsCountProvider);
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                IconButton(
+                  tooltip: 'Notifikasi',
+                  icon: const Icon(Icons.notifications_outlined),
+                  onPressed: () {
+                    Navigator.pushNamed(context, AppRoutes.notifications);
+                  },
+                ),
+                if (unreadCount > 0)
+                  Positioned(
+                    right: 6,
+                    top: 6,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFFF5252),
+                        shape: BoxShape.circle,
+                      ),
+                      constraints: const BoxConstraints(
+                        minWidth: 16,
+                        minHeight: 16,
+                      ),
+                      child: Text(
+                        '$unreadCount',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(width: 4),
+        GestureDetector(
+          onTap: onProfileTap,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: ProfileAvatar(
+              avatarId: profile.avatarId,
+              radius: 20,
+              showBorder: true,
+              borderColor: colors.outline,
             ),
           ),
-          child: Icon(Icons.person_rounded, color: colors.onSurface, size: 25),
         ),
       ],
     );
   }
 }
 
+// Banner ringkas yang menampilkan notifikasi aktif (Digital Sunset / Streak / Milestone)
+class _ActiveNotificationBanner extends ConsumerWidget {
+  const _ActiveNotificationBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notifications = ref.watch(notificationsProvider);
+    final unreadList = notifications.where((n) => !n.isRead).toList();
+
+    if (unreadList.isEmpty) return const SizedBox.shrink();
+
+    final activeNotif = unreadList.first;
+    final colors = Theme.of(context).colorScheme;
+    final isDark = colors.brightness == Brightness.dark;
+
+    final Color accentColor;
+    final IconData iconData;
+    switch (activeNotif.type) {
+      case NotificationType.digitalSunset:
+        accentColor = AppTheme.accentOrange;
+        iconData = Icons.smartphone_rounded;
+        break;
+      case NotificationType.bedtimeStreak:
+        accentColor = const Color(0xFFFF5252);
+        iconData = Icons.local_fire_department_rounded;
+        break;
+      case NotificationType.circadianMilestone:
+        accentColor = AppTheme.secondary;
+        iconData = Icons.emoji_events_rounded;
+        break;
+      case NotificationType.general:
+        accentColor = AppTheme.primary;
+        iconData = Icons.notifications_active_rounded;
+        break;
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1B2338) : const Color(0xFFEFF4FF),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: accentColor.withValues(alpha: 0.35),
+          width: 1.2,
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: accentColor.withValues(alpha: 0.15),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(iconData, color: accentColor, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      activeNotif.categoryLabel.toUpperCase(),
+                      style: TextStyle(
+                        color: accentColor,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '• ${activeNotif.timeAgo}',
+                      style: TextStyle(
+                        color: colors.onSurfaceVariant,
+                        fontSize: 9.5,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  activeNotif.message,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: colors.onSurface,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          InkWell(
+            onTap: () {
+              Navigator.pushNamed(context, AppRoutes.notifications);
+            },
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: accentColor.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'Lihat',
+                style: TextStyle(
+                  color: accentColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 // Kartu ringkasan tidur merangkum skor, durasi, detak jantung, stres, dan layar.
 class _SleepSummaryCard extends StatelessWidget {
-  const _SleepSummaryCard();
+  const _SleepSummaryCard({this.latest, this.isLoading = false});
+
+  final SleepRecord? latest;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final isDarkMode = colors.brightness == Brightness.dark;
+
+    final (badgeLabel, badgeColor, badgeIcon) = switch (latest?.quality) {
+      'Good' => ('Good Sleep (Kualitas Baik)', _mint, Icons.verified_rounded),
+      'Average' => ('Average Sleep (Kualitas Cukup)', _orange, Icons.info_outline_rounded),
+      'Poor' => ('Poor Sleep (Perlu Perhatian)', const Color(0xFFFF8F8F), Icons.warning_amber_rounded),
+      _ => (
+          isLoading ? 'Memuat Data...' : 'Belum Ada Evaluasi',
+          colors.onSurfaceVariant,
+          Icons.bedtime_outlined,
+        ),
+    };
+
+    final durationText = latest != null ? latest!.duration.toStringAsFixed(1) : '0.0';
+    final dateTag = latest?.date ?? 'Belum ada data';
+    final heartRateText = latest != null ? '${latest!.heartRate}' : '-';
+    final stressText = latest != null ? '${latest!.stressLevel}/10' : '-';
+    final scoreText = latest != null ? '${latest!.score}%' : '-';
 
     return Container(
       width: double.infinity,
@@ -225,18 +464,18 @@ class _SleepSummaryCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: _mint.withValues(alpha: isDarkMode ? 0.2 : 0.12),
+              color: badgeColor.withValues(alpha: isDarkMode ? 0.2 : 0.12),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.verified_rounded, color: _mint, size: 15),
+                Icon(badgeIcon, color: badgeColor, size: 15),
                 const SizedBox(width: 6),
                 Text(
-                  'Good Sleep (Kualitas Baik)',
-                  style: const TextStyle(
-                    color: _mint,
+                  badgeLabel,
+                  style: TextStyle(
+                    color: badgeColor,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
@@ -254,7 +493,7 @@ class _SleepSummaryCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '7.5',
+                durationText,
                 style: TextStyle(
                   color: colors.onSurface,
                   fontSize: 34,
@@ -262,9 +501,9 @@ class _SleepSummaryCard extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Padding(
-                padding: EdgeInsets.only(bottom: 2),
+                padding: const EdgeInsets.only(bottom: 2),
                 child: Text(
                   'Jam',
                   style: TextStyle(
@@ -274,10 +513,10 @@ class _SleepSummaryCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Spacer(),
-              const _CompactTag(
+              const Spacer(),
+              _CompactTag(
                 icon: Icons.nightlight_outlined,
-                label: 'Tadi malam',
+                label: dateTag,
               ),
             ],
           ),
@@ -287,27 +526,27 @@ class _SleepSummaryCard extends StatelessWidget {
               Expanded(
                 child: _SleepMetric(
                   icon: Icons.favorite_border_rounded,
-                  iconColor: Color(0xFFFF9C9C),
-                  value: '64',
+                  iconColor: const Color(0xFFFF9C9C),
+                  value: heartRateText,
                   label: 'bpm detak',
                 ),
               ),
-              SizedBox(width: 4),
+              const SizedBox(width: 4),
               Expanded(
                 child: _SleepMetric(
                   icon: Icons.sentiment_satisfied_alt_rounded,
                   iconColor: _orange,
-                  value: '3/10',
+                  value: stressText,
                   label: 'tingkat stres',
                 ),
               ),
-              SizedBox(width: 4),
+              const SizedBox(width: 4),
               Expanded(
                 child: _SleepMetric(
-                  icon: Icons.devices_rounded,
-                  iconColor: Color(0xFFB5C3FF),
-                  value: '30m',
-                  label: 'screen time',
+                  icon: Icons.auto_awesome,
+                  iconColor: const Color(0xFFB5C3FF),
+                  value: scoreText,
+                  label: 'keyakinan ML',
                 ),
               ),
             ],
@@ -398,11 +637,15 @@ class _SleepMetric extends StatelessWidget {
 
 // Banner ungu menonjolkan aksi untuk melihat prediksi tidur harian.
 class _PredictionBanner extends StatelessWidget {
-  const _PredictionBanner();
+  const _PredictionBanner({this.onTap});
+
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
@@ -476,17 +719,38 @@ class _PredictionBanner extends StatelessWidget {
           ),
         ],
       ),
+      ),
     );
   }
 }
 
 // Bagian statistik disusun dua kolom supaya tetap nyaman dibaca di ponsel.
 class _StatisticsSection extends StatelessWidget {
-  const _StatisticsSection();
+  const _StatisticsSection({required this.stats, this.onDetailTap});
+
+  final SleepStats stats;
+  final VoidCallback? onDetailTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final hasData = stats.total > 0;
+    final avgDurText = hasData ? stats.avgDuration.toStringAsFixed(1) : '0.0';
+    final avgStressText = hasData ? stats.avgStress.toStringAsFixed(1) : '0.0';
+    final stressCategory = !hasData
+        ? 'Belum ada data'
+        : stats.avgStress <= 4
+            ? 'Kategori Rendah'
+            : stats.avgStress <= 7
+                ? 'Kategori Sedang'
+                : 'Kategori Tinggi';
+    final stressColor = !hasData
+        ? colors.onSurfaceVariant
+        : stats.avgStress <= 4
+            ? _mint
+            : stats.avgStress <= 7
+                ? _orange
+                : const Color(0xFFFF8F8F);
 
     return Column(
       children: [
@@ -503,7 +767,7 @@ class _StatisticsSection extends StatelessWidget {
               ),
             ),
             TextButton(
-              onPressed: () {},
+              onPressed: onDetailTap,
               style: TextButton.styleFrom(
                 foregroundColor: colors.primary,
                 padding: EdgeInsets.zero,
@@ -524,24 +788,24 @@ class _StatisticsSection extends StatelessWidget {
             Expanded(
               child: Column(
                 children: [
-                  const _StatCard(
+                  _StatCard(
                     title: 'Rata-rata Durasi',
                     icon: Icons.schedule_rounded,
-                    iconColor: Color(0xFFB8C3FF),
-                    value: '7.2',
+                    iconColor: const Color(0xFFB8C3FF),
+                    value: avgDurText,
                     unit: 'Jam',
-                    footer: '↗ +0.4j minggu ini',
+                    footer: hasData ? 'Dari ${stats.total} evaluasi' : 'Belum ada data',
                     footerColor: _mint,
                   ),
                   const SizedBox(height: 12),
-                  const _StatCard(
+                  _StatCard(
                     title: 'Rerata Stres',
                     icon: Icons.monitor_heart_rounded,
                     iconColor: _orange,
-                    value: '3.4',
+                    value: avgStressText,
                     unit: '/10',
-                    footer: 'Kategori Rendah',
-                    footerColor: _mint,
+                    footer: stressCategory,
+                    footerColor: stressColor,
                     footerIsTag: true,
                   ),
                 ],
@@ -555,13 +819,13 @@ class _StatisticsSection extends StatelessWidget {
                     title: 'Total Prediksi',
                     icon: Icons.psychology_alt_rounded,
                     iconColor: _mint,
-                    value: '28',
+                    value: '${stats.total}',
                     unit: 'Sesi',
-                    footer: '✓ Akurasi tinggi',
+                    footer: hasData ? 'Model: ${stats.dominantModel}' : 'Belum ada sesi',
                     footerColor: colors.onSurfaceVariant,
                   ),
                   const SizedBox(height: 12),
-                  const _DistributionCard(),
+                  _DistributionCard(stats: stats),
                 ],
               ),
             ),
@@ -687,11 +951,17 @@ class _StatCard extends StatelessWidget {
 
 // Kartu ini menampilkan komposisi kualitas tidur dengan indikator berwarna.
 class _DistributionCard extends StatelessWidget {
-  const _DistributionCard();
+  const _DistributionCard({required this.stats});
+
+  final SleepStats stats;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final goodPct = (stats.goodPercent * 100).round();
+    final avgPct = (stats.averagePercent * 100).round();
+    final poorPct = (stats.poorPercent * 100).round();
+    final hasData = stats.total > 0;
 
     return Container(
       width: double.infinity,
@@ -725,25 +995,34 @@ class _DistributionCard extends StatelessWidget {
           const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: const Row(
-              children: [
-                Expanded(
-                  flex: 75,
-                  child: SizedBox(height: 8, child: ColoredBox(color: _mint)),
-                ),
-                Expanded(
-                  flex: 20,
-                  child: SizedBox(height: 8, child: ColoredBox(color: _orange)),
-                ),
-                Expanded(
-                  flex: 5,
-                  child: SizedBox(
+            child: hasData
+                ? Row(
+                    children: [
+                      if (goodPct > 0)
+                        Expanded(
+                          flex: goodPct,
+                          child: const SizedBox(height: 8, child: ColoredBox(color: _mint)),
+                        ),
+                      if (avgPct > 0)
+                        Expanded(
+                          flex: avgPct,
+                          child: const SizedBox(height: 8, child: ColoredBox(color: _orange)),
+                        ),
+                      if (poorPct > 0)
+                        Expanded(
+                          flex: poorPct,
+                          child: const SizedBox(
+                            height: 8,
+                            child: ColoredBox(color: Color(0xFFFF8F8F)),
+                          ),
+                        ),
+                    ],
+                  )
+                : SizedBox(
                     height: 8,
-                    child: ColoredBox(color: Color(0xFFFF8F8F)),
+                    width: double.infinity,
+                    child: ColoredBox(color: colors.surfaceContainerHighest),
                   ),
-                ),
-              ],
-            ),
           ),
           const SizedBox(height: 8),
           Text.rich(
@@ -755,15 +1034,15 @@ class _DistributionCard extends StatelessWidget {
               ),
               children: [
                 TextSpan(
-                  text: '75% Baik',
-                  style: TextStyle(color: _mint),
+                  text: '$goodPct% Baik',
+                  style: const TextStyle(color: _mint),
                 ),
-                TextSpan(text: ' • '),
+                const TextSpan(text: ' • '),
                 TextSpan(
-                  text: '20% Cukup',
-                  style: TextStyle(color: _orange),
+                  text: '$avgPct% Cukup',
+                  style: const TextStyle(color: _orange),
                 ),
-                TextSpan(text: ' • 5% Kurang'),
+                TextSpan(text: ' • $poorPct% Kurang'),
               ],
             ),
           ),
@@ -1038,4 +1317,29 @@ String _formattedToday() {
   final today = DateTime.now();
   return '${days[today.weekday - 1]}, ${today.day} '
       '${months[today.month - 1]} ${today.year}';
+}
+
+/// Menghasilkan kata sapaan berdasarkan waktu lokal perangkat:
+/// - 04:00 - 10:59: Selamat Pagi
+/// - 11:00 - 14:59: Selamat Siang
+/// - 15:00 - 17:59: Selamat Sore
+/// - 18:00 - 03:59: Selamat Malam
+String getGreeting([DateTime? time]) {
+  final hour = (time ?? DateTime.now()).hour;
+  if (hour >= 4 && hour < 11) {
+    return 'Selamat Pagi';
+  } else if (hour >= 11 && hour < 15) {
+    return 'Selamat Siang';
+  } else if (hour >= 15 && hour < 18) {
+    return 'Selamat Sore';
+  } else {
+    return 'Selamat Malam';
+  }
+}
+
+/// Mengambil satu kata pertama dari nama lengkap pengguna
+String getFirstName(String fullName) {
+  final trimmed = fullName.trim();
+  if (trimmed.isEmpty) return 'Pengguna';
+  return trimmed.split(RegExp(r'\s+')).first;
 }

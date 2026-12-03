@@ -1,14 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend/core/navigation/app_routes.dart';
 import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/theme/theme_provider.dart';
 import 'package:frontend/core/widgets/section_card.dart';
+import 'package:frontend/core/widgets/sleepwise_logo.dart';
+import '../../../notifications/presentation/providers/notification_provider.dart';
+import 'package:frontend/features/auth/data/auth_service.dart';
+import 'package:frontend/features/statistics/data/statistics_provider.dart';
+import 'package:frontend/features/statistics/domain/entities/sleep_stats.dart';
+import '../../domain/entities/user_profile.dart';
+import '../providers/user_profile_provider.dart';
+import '../widgets/profile_avatar.dart';
 
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(userProfileProvider);
+    final statsAsync = ref.watch(statisticsProvider(2));
+
     return Scaffold(
       body: SafeArea(
         child: CustomScrollView(
@@ -19,15 +31,17 @@ class ProfilePage extends ConsumerWidget {
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
                   const SizedBox(height: 16),
-                  _buildProfileCard(context),
+                  _buildProfileCard(context, profile),
                   const SizedBox(height: 16),
-                  _buildStatsRow(context),
+                  _buildStatsRow(context, statsAsync.asData?.value ?? SleepStats.empty),
                   const SizedBox(height: 16),
                   _buildTargetSection(context),
                   const SizedBox(height: 16),
+                  _buildNotificationSection(context, ref),
+                  const SizedBox(height: 16),
                   _buildPrivacySection(context),
                   const SizedBox(height: 24),
-                  _buildLogoutButton(context),
+                  _buildLogoutButton(context, ref),
                   const SizedBox(height: 16),
                   _buildFooter(context),
                   const SizedBox(height: 32),
@@ -49,112 +63,95 @@ class ProfilePage extends ConsumerWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Row(
             children: [
-              Text(
-                'SleepWise',
-                style: TextStyle(
-                  color: colors.onSurface,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              Text(
-                'Profil Sleepwise',
-                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
+              const SleepWiseLogo(size: 38, borderRadius: 10),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'SleepWise',
+                    style: TextStyle(
+                      color: colors.onSurface,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    'Profil Sleepwise',
+                    style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
+                  ),
+                ],
               ),
             ],
           ),
-          Row(
-            children: [
-              IconButton(
-                tooltip: 'Ganti Tema',
-                onPressed: () {
-                  ref.read(themeModeProvider.notifier).toggle();
-                },
-                icon: Icon(
-                  isDarkMode
-                      ? Icons.dark_mode_rounded
-                      : Icons.light_mode_rounded,
-                  color: isDarkMode ? const Color(0xFF60A5FA) : Colors.amber,
-                ),
-              ),
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: colors.primary.withValues(alpha: 0.5),
-                    width: 1.5,
-                  ),
-                  color: colors.surface,
-                ),
-                child: ClipOval(
-                  child: Icon(
-                    Icons.person_rounded,
-                    color: colors.onSurfaceVariant.withValues(alpha: 0.8),
-                    size: 24,
-                  ),
-                ),
-              ),
-            ],
+          IconButton(
+            tooltip: 'Ganti Tema',
+            onPressed: () {
+              ref.read(themeModeProvider.notifier).toggle();
+            },
+            icon: Icon(
+              isDarkMode
+                  ? Icons.dark_mode_rounded
+                  : Icons.light_mode_rounded,
+              color: isDarkMode ? const Color(0xFF60A5FA) : Colors.amber,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildProfileCard(BuildContext context) {
+  Widget _buildProfileCard(BuildContext context, UserProfile profile) {
     final colors = Theme.of(context).colorScheme;
 
     return SectionCard(
       child: Column(
         children: [
-          Stack(
-            alignment: Alignment.bottomRight,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppTheme.primary, width: 2),
-                ),
-                child: CircleAvatar(
+          GestureDetector(
+            onTap: () => Navigator.pushNamed(context, AppRoutes.editProfile),
+            child: Stack(
+              alignment: Alignment.bottomRight,
+              children: [
+                ProfileAvatar(
+                  avatarId: profile.avatarId,
                   radius: 36,
-                  backgroundColor: colors.surface,
-                  child: Icon(
-                    Icons.person,
-                    size: 40,
-                    color: colors.onSurfaceVariant,
+                  showBorder: true,
+                  borderColor: AppTheme.primary,
+                ),
+                Container(
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primary,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: colors.surface,
+                      width: 2,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.camera_alt,
+                    size: 12,
+                    color: Colors.white,
                   ),
                 ),
-              ),
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: const BoxDecoration(
-                  color: AppTheme.primary,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.camera_alt,
-                  size: 12,
-                  color: Colors.white,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                'Sarah Nabila',
-                style: TextStyle(
-                  color: colors.onSurface,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
+              Flexible(
+                child: Text(
+                  profile.fullName,
+                  style: TextStyle(
+                    color: colors.onSurface,
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               const SizedBox(width: 8),
@@ -164,13 +161,14 @@ class ProfilePage extends ConsumerWidget {
                   color: AppTheme.success.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 ),
-                child: const Row(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.verified, size: 12, color: AppTheme.success),
-                    SizedBox(width: 4),
+                    const Icon(Icons.verified, size: 12, color: AppTheme.success),
+                    const SizedBox(width: 4),
                     Text(
-                      'Mahasiswa Terverifikasi',
-                      style: TextStyle(
+                      '${profile.occupation} Terverifikasi',
+                      style: const TextStyle(
                         color: AppTheme.success,
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
@@ -183,8 +181,9 @@ class ProfilePage extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'sarah.nabila@kampus.ac.id',
+            '${profile.email}  •  @${profile.username}',
             style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
+            textAlign: TextAlign.center,
           ),
           const SizedBox(height: 8),
           Row(
@@ -197,7 +196,7 @@ class ProfilePage extends ConsumerWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                'Anggota sejak Maret 2024  •  ',
+                'Lahir ${profile.birthDateFormatted}  •  ',
                 style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11),
               ),
               Text(
@@ -211,26 +210,29 @@ class ProfilePage extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.edit, size: 14, color: colors.onSurfaceVariant),
-                SizedBox(width: 6),
-                Text(
-                  'Edit Profil',
-                  style: TextStyle(
-                    color: colors.onSurfaceVariant,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
+          GestureDetector(
+            onTap: () => Navigator.pushNamed(context, AppRoutes.editProfile),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.edit, size: 14, color: colors.onSurfaceVariant),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Edit Profil',
+                    style: TextStyle(
+                      color: colors.onSurfaceVariant,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -238,15 +240,31 @@ class ProfilePage extends ConsumerWidget {
     );
   }
 
-  Widget _buildStatsRow(BuildContext context) {
+  Widget _buildStatsRow(BuildContext context, SleepStats stats) {
+    final hasData = stats.total > 0;
+    final score = hasData ? stats.avgConfidence.round() : 0;
+    final scoreStatus = !hasData
+        ? 'Belum ada'
+        : score >= 80
+            ? 'Optimal'
+            : score >= 60
+                ? 'Cukup'
+                : 'Perlu Perhatian';
+    final durationStr = hasData ? stats.avgDuration.toStringAsFixed(1) : '0.0';
+    final durationStatus = !hasData
+        ? 'Belum ada'
+        : stats.avgDuration >= 7.0
+            ? 'Konsisten'
+            : 'Kurang';
+
     return Row(
       children: [
         Expanded(
           child: _buildStatCard(
             context,
-            '88',
+            '$score',
             '/100',
-            'Optimal',
+            scoreStatus,
             'Skor Sirkadian',
             AppTheme.success,
             Icons.nightlight_round,
@@ -256,9 +274,9 @@ class ProfilePage extends ConsumerWidget {
         Expanded(
           child: _buildStatCard(
             context,
-            '7.4',
+            durationStr,
             ' Jam',
-            'Konsisten',
+            durationStatus,
             'Durasi Rata-rata',
             AppTheme.info,
             Icons.access_time,
@@ -268,10 +286,10 @@ class ProfilePage extends ConsumerWidget {
         Expanded(
           child: _buildStatCard(
             context,
-            '14',
-            ' Hari',
-            'Disiplin',
-            'Runtun Evaluasi',
+            '${stats.total}',
+            ' Sesi',
+            hasData ? 'Tersimpan' : 'Kosong',
+            'Total Evaluasi',
             AppTheme.accentOrange,
             Icons.local_fire_department,
           ),
@@ -430,6 +448,105 @@ class ProfilePage extends ConsumerWidget {
             const Icon(Icons.verified, color: AppTheme.success, size: 16),
             iconColor: AppTheme.success,
             isLast: true,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNotificationSection(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(notificationSettingsProvider);
+
+    Widget statusBadge(bool enabled, Color color, String timeText) {
+      final badgeColor = enabled ? color : Theme.of(context).colorScheme.onSurfaceVariant;
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: badgeColor.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Text(
+          enabled ? '$timeText • Aktif' : 'Nonaktif',
+          style: TextStyle(
+            color: badgeColor,
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      );
+    }
+
+    return SectionCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        children: [
+          SectionHeader(
+            icon: Icons.notifications_active_rounded,
+            title: 'Notifikasi & Kebiasaan',
+            subtitle: 'Pengingat terjadwal harian & mingguan',
+            trailing: GestureDetector(
+              onTap: () => Navigator.pushNamed(context, AppRoutes.notifications),
+              child: const Row(
+                children: [
+                  Text(
+                    'Atur Jadwal',
+                    style: TextStyle(
+                      color: AppTheme.primary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  SizedBox(width: 4),
+                  Icon(Icons.arrow_forward_ios_rounded,
+                      color: AppTheme.primary, size: 12),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          GestureDetector(
+            onTap: () => Navigator.pushNamed(context, AppRoutes.notifications),
+            child: Column(
+              children: [
+                _buildListItem(
+                  context,
+                  Icons.smartphone_rounded,
+                  'BATAS LAYAR (DIGITAL SUNSET)',
+                  'Jadwal harian • tersisa 15 mnt sebelum tidur',
+                  statusBadge(
+                    settings.digitalSunsetEnabled,
+                    AppTheme.accentOrange,
+                    settings.digitalSunsetTimeFormatted,
+                  ),
+                  iconColor: AppTheme.accentOrange,
+                ),
+                _buildListItem(
+                  context,
+                  Icons.local_fire_department_rounded,
+                  'STREAK TIDUR TEPAT WAKTU',
+                  'Jadwal harian • jaga konsistensi tidur',
+                  statusBadge(
+                    settings.bedtimeStreakEnabled,
+                    const Color(0xFFFF5252),
+                    settings.bedtimeStreakTimeFormatted,
+                  ),
+                  iconColor: const Color(0xFFFF5252),
+                ),
+                _buildListItem(
+                  context,
+                  Icons.emoji_events_rounded,
+                  'PENCAPAIAN TARGET SIRKADIAN',
+                  'Jadwal ${settings.circadianMilestoneWeekdayLabel} • rekap kualitas baik',
+                  statusBadge(
+                    settings.circadianMilestoneEnabled,
+                    AppTheme.secondary,
+                    settings.circadianMilestoneTimeFormatted,
+                  ),
+                  iconColor: AppTheme.secondary,
+                  isLast: true,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -599,11 +716,12 @@ class ProfilePage extends ConsumerWidget {
     );
   }
 
-  Widget _buildLogoutButton(BuildContext context) {
+  Widget _buildLogoutButton(BuildContext context, WidgetRef ref) {
     return SizedBox(
       width: double.infinity,
       child: ElevatedButton.icon(
         onPressed: () {
+          ref.read(authSessionProvider.notifier).clear();
           Navigator.pushNamedAndRemoveUntil(
             context,
             '/login',

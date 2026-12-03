@@ -27,7 +27,15 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(body: _buildBody(), bottomNavigationBar: _buildBottomNav());
+    return PopScope(
+      canPop: _currentIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _currentIndex != 0) {
+          setState(() => _currentIndex = 0);
+        }
+      },
+      child: Scaffold(body: _buildBody(), bottomNavigationBar: _buildBottomNav()),
+    );
   }
 
   Widget _buildBody() {

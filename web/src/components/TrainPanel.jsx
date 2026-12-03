@@ -9,6 +9,7 @@ const DEFAULTS = {
   test_size: 0.2,
   folds: 5,
   random_state: 42,
+  balance_strategy: "undersample",
 };
 
 const NUMBER_FIELDS = [
@@ -88,9 +89,22 @@ export default function TrainPanel({ dataset, onTrained, token, busy, setBusy })
 
           <div className="rounded-xl border border-white/10 bg-slate-950/40 px-3 py-2 text-xs text-slate-400">
             <p className="font-medium text-slate-300">Alur training</p>
-            <p className="mt-1">clean → split 80/20 stratify → ColumnTransformer → fit DT & RF → evaluasi test + CV</p>
+            <p className="mt-1">clean → split stratify → balance data latih → ColumnTransformer → fit DT & RF → evaluasi test + CV</p>
           </div>
         </div>
+
+        <label className="block sm:max-w-xs">
+          <span className="mb-1 block text-xs font-medium text-slate-300">Sampling data latih</span>
+          <select
+            value={params.balance_strategy}
+            onChange={(e) => setParams((prev) => ({ ...prev, balance_strategy: e.target.value }))}
+            className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+          >
+            <option value="undersample">Undersampling (ikuti kelas terkecil)</option>
+            <option value="oversample">Oversampling (seimbang)</option>
+            <option value="none">Tanpa balancing</option>
+          </select>
+        </label>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {NUMBER_FIELDS.map((field) => (

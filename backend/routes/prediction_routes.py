@@ -2,6 +2,7 @@
 from flask import Blueprint, jsonify, request
 
 from database import db
+from routes.auth_routes import current_user
 from services import prediction_service
 from services.model_loader import ModelUnavailable
 
@@ -11,7 +12,7 @@ prediction_bp = Blueprint("predictions", __name__, url_prefix="/api/predictions"
 @prediction_bp.post("")
 def create():
     payload = request.get_json(silent=True)
-    data, errors = prediction_service.normalize(payload if payload is not None else {})
+    data, errors, warnings = prediction_service.normalize(payload if payload is not None else {})
     if errors:
         db.execute(
             "INSERT INTO api_request_log (endpoint, status_code, success, error_detail) VALUES (%s, %s, %s, %s)",
@@ -19,8 +20,15 @@ def create():
         )
         return jsonify({"status": "error", "error": "validasi gagal", "details": errors}), 400
 
+    # Pemilik prediksi diambil dari token (bukan dari body) agar tidak bisa dipalsukan.
+    user = current_user()
+    if user:
+        data["user_id"] = user["id"]
+
     try:
-        result = prediction_service.create_prediction(data, (payload or {}).get("model"))
+        result = prediction_service.create_prediction(
+            data, (payload or {}).get("model"), warnings
+        )
     except ModelUnavailable as exc:
         return jsonify({"status": "error", "error": str(exc)}), 503
     except ValueError as exc:
@@ -36,7 +44,9 @@ def create():
 @prediction_bp.get("")
 def history():
     limit = min(max(request.args.get("limit", default=50, type=int) or 50, 1), 200)
-    user_id = request.args.get("user_id", type=int)
+    user = current_user()
+    # User login hanya melihat riwayatnya sendiri; admin / tanpa token melihat semua.
+    user_id = user["id"] if user and user["role"] != "admin" else None
     rows = prediction_service.list_predictions(limit=limit, user_id=user_id)
     return jsonify({"count": len(rows), "data": rows})
 
