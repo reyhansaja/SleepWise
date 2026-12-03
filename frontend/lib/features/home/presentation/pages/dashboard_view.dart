@@ -6,8 +6,11 @@ import 'package:frontend/core/theme/theme_provider.dart';
 import 'package:frontend/core/widgets/sleepwise_logo.dart';
 import '../../../notifications/domain/entities/app_notification.dart';
 import '../../../notifications/presentation/providers/notification_provider.dart';
+import '../../../history/domain/entities/sleep_record.dart';
+import '../../../history/presentation/pages/history_page.dart';
 import '../../../profile/presentation/providers/user_profile_provider.dart';
 import '../../../profile/presentation/widgets/profile_avatar.dart';
+import '../../../statistics/domain/entities/sleep_stats.dart';
 
 const _mint = Color(0xFF43DFAE);
 const _orange = Color(0xFFFFB34D);
@@ -66,6 +69,7 @@ class _DashboardViewState extends State<DashboardView> {
                               Navigator.pushNamed(context, AppRoutes.profile);
                             }
                           },
+                          onTabSelected: widget.onTabSelected,
                         ),
                       ),
                     ),
@@ -91,15 +95,29 @@ class _DashboardViewState extends State<DashboardView> {
 // Bagian ini berisi urutan kartu utama seperti pada rancangan dashboard.
 class _DashboardContent extends ConsumerWidget {
   final VoidCallback? onProfileTap;
+  final ValueChanged<int>? onTabSelected;
 
-  const _DashboardContent({this.onProfileTap});
+  const _DashboardContent({this.onProfileTap, this.onTabSelected});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
     final profile = ref.watch(userProfileProvider);
+    final historyAsync = ref.watch(historyProvider);
+    final records = historyAsync.asData?.value ?? const <SleepRecord>[];
+    final latest = records.isNotEmpty ? records.first : null;
+    final stats = SleepStats.fromRecords(records);
     final greeting = getGreeting();
     final firstName = getFirstName(profile.fullName);
+
+    final subtitle = switch (latest?.quality) {
+      'Good' => 'Kualitas istirahatmu terakhir tergolong baik.',
+      'Average' => 'Kualitas tidurmu cukup, masih bisa ditingkatkan.',
+      'Poor' => 'Kualitas tidurmu terakhir perlu perhatian lebih.',
+      _ => historyAsync.isLoading
+          ? 'Memuat ringkasan tidur dari server...'
+          : 'Belum ada riwayat prediksi. Yuk cek kualitas tidurmu!',
+    };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -128,7 +146,7 @@ class _DashboardContent extends ConsumerWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          'Kualitas istirahatmu tadi malam tergolong prima.',
+          subtitle,
           style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
         ),
         const SizedBox(height: 16),
@@ -136,9 +154,26 @@ class _DashboardContent extends ConsumerWidget {
         const SizedBox(height: 16),
         const _SleepSummaryCard(),
         const SizedBox(height: 28),
-        const _PredictionBanner(),
+        _PredictionBanner(
+          onTap: () {
+            if (onTabSelected != null) {
+              onTabSelected!(1);
+            } else {
+              Navigator.pushNamed(context, AppRoutes.predict);
+            }
+          },
+        ),
         const SizedBox(height: 26),
-        const _StatisticsSection(),
+        _StatisticsSection(
+          stats: stats,
+          onDetailTap: () {
+            if (onTabSelected != null) {
+              onTabSelected!(3);
+            } else {
+              Navigator.pushNamed(context, AppRoutes.statistics);
+            }
+          },
+        ),
         const SizedBox(height: 25),
         const _RoutineCard(),
         const SizedBox(height: 20),
@@ -383,12 +418,32 @@ class _ActiveNotificationBanner extends ConsumerWidget {
 
 // Kartu ringkasan tidur merangkum skor, durasi, detak jantung, stres, dan layar.
 class _SleepSummaryCard extends StatelessWidget {
-  const _SleepSummaryCard();
+  const _SleepSummaryCard({this.latest, this.isLoading = false});
+
+  final SleepRecord? latest;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final isDarkMode = colors.brightness == Brightness.dark;
+
+    final (badgeLabel, badgeColor, badgeIcon) = switch (latest?.quality) {
+      'Good' => ('Good Sleep (Kualitas Baik)', _mint, Icons.verified_rounded),
+      'Average' => ('Average Sleep (Kualitas Cukup)', _orange, Icons.info_outline_rounded),
+      'Poor' => ('Poor Sleep (Perlu Perhatian)', const Color(0xFFFF8F8F), Icons.warning_amber_rounded),
+      _ => (
+          isLoading ? 'Memuat Data...' : 'Belum Ada Evaluasi',
+          colors.onSurfaceVariant,
+          Icons.bedtime_outlined,
+        ),
+    };
+
+    final durationText = latest != null ? latest!.duration.toStringAsFixed(1) : '0.0';
+    final dateTag = latest?.date ?? 'Belum ada data';
+    final heartRateText = latest != null ? '${latest!.heartRate}' : '-';
+    final stressText = latest != null ? '${latest!.stressLevel}/10' : '-';
+    final scoreText = latest != null ? '${latest!.score}%' : '-';
 
     return Container(
       width: double.infinity,
@@ -409,18 +464,18 @@ class _SleepSummaryCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: _mint.withValues(alpha: isDarkMode ? 0.2 : 0.12),
+              color: badgeColor.withValues(alpha: isDarkMode ? 0.2 : 0.12),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.verified_rounded, color: _mint, size: 15),
+                Icon(badgeIcon, color: badgeColor, size: 15),
                 const SizedBox(width: 6),
                 Text(
-                  'Good Sleep (Kualitas Baik)',
-                  style: const TextStyle(
-                    color: _mint,
+                  badgeLabel,
+                  style: TextStyle(
+                    color: badgeColor,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
@@ -438,7 +493,7 @@ class _SleepSummaryCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '7.5',
+                durationText,
                 style: TextStyle(
                   color: colors.onSurface,
                   fontSize: 34,
@@ -446,9 +501,9 @@ class _SleepSummaryCard extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Padding(
-                padding: EdgeInsets.only(bottom: 2),
+                padding: const EdgeInsets.only(bottom: 2),
                 child: Text(
                   'Jam',
                   style: TextStyle(
@@ -458,10 +513,10 @@ class _SleepSummaryCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Spacer(),
-              const _CompactTag(
+              const Spacer(),
+              _CompactTag(
                 icon: Icons.nightlight_outlined,
-                label: 'Tadi malam',
+                label: dateTag,
               ),
             ],
           ),
@@ -471,27 +526,27 @@ class _SleepSummaryCard extends StatelessWidget {
               Expanded(
                 child: _SleepMetric(
                   icon: Icons.favorite_border_rounded,
-                  iconColor: Color(0xFFFF9C9C),
-                  value: '64',
+                  iconColor: const Color(0xFFFF9C9C),
+                  value: heartRateText,
                   label: 'bpm detak',
                 ),
               ),
-              SizedBox(width: 4),
+              const SizedBox(width: 4),
               Expanded(
                 child: _SleepMetric(
                   icon: Icons.sentiment_satisfied_alt_rounded,
                   iconColor: _orange,
-                  value: '3/10',
+                  value: stressText,
                   label: 'tingkat stres',
                 ),
               ),
-              SizedBox(width: 4),
+              const SizedBox(width: 4),
               Expanded(
                 child: _SleepMetric(
-                  icon: Icons.devices_rounded,
-                  iconColor: Color(0xFFB5C3FF),
-                  value: '30m',
-                  label: 'screen time',
+                  icon: Icons.auto_awesome,
+                  iconColor: const Color(0xFFB5C3FF),
+                  value: scoreText,
+                  label: 'keyakinan ML',
                 ),
               ),
             ],
@@ -582,11 +637,15 @@ class _SleepMetric extends StatelessWidget {
 
 // Banner ungu menonjolkan aksi untuk melihat prediksi tidur harian.
 class _PredictionBanner extends StatelessWidget {
-  const _PredictionBanner();
+  const _PredictionBanner({this.onTap});
+
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
@@ -660,17 +719,38 @@ class _PredictionBanner extends StatelessWidget {
           ),
         ],
       ),
+      ),
     );
   }
 }
 
 // Bagian statistik disusun dua kolom supaya tetap nyaman dibaca di ponsel.
 class _StatisticsSection extends StatelessWidget {
-  const _StatisticsSection();
+  const _StatisticsSection({required this.stats, this.onDetailTap});
+
+  final SleepStats stats;
+  final VoidCallback? onDetailTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final hasData = stats.total > 0;
+    final avgDurText = hasData ? stats.avgDuration.toStringAsFixed(1) : '0.0';
+    final avgStressText = hasData ? stats.avgStress.toStringAsFixed(1) : '0.0';
+    final stressCategory = !hasData
+        ? 'Belum ada data'
+        : stats.avgStress <= 4
+            ? 'Kategori Rendah'
+            : stats.avgStress <= 7
+                ? 'Kategori Sedang'
+                : 'Kategori Tinggi';
+    final stressColor = !hasData
+        ? colors.onSurfaceVariant
+        : stats.avgStress <= 4
+            ? _mint
+            : stats.avgStress <= 7
+                ? _orange
+                : const Color(0xFFFF8F8F);
 
     return Column(
       children: [
@@ -687,7 +767,7 @@ class _StatisticsSection extends StatelessWidget {
               ),
             ),
             TextButton(
-              onPressed: () {},
+              onPressed: onDetailTap,
               style: TextButton.styleFrom(
                 foregroundColor: colors.primary,
                 padding: EdgeInsets.zero,
@@ -708,24 +788,24 @@ class _StatisticsSection extends StatelessWidget {
             Expanded(
               child: Column(
                 children: [
-                  const _StatCard(
+                  _StatCard(
                     title: 'Rata-rata Durasi',
                     icon: Icons.schedule_rounded,
-                    iconColor: Color(0xFFB8C3FF),
-                    value: '7.2',
+                    iconColor: const Color(0xFFB8C3FF),
+                    value: avgDurText,
                     unit: 'Jam',
-                    footer: '↗ +0.4j minggu ini',
+                    footer: hasData ? 'Dari ${stats.total} evaluasi' : 'Belum ada data',
                     footerColor: _mint,
                   ),
                   const SizedBox(height: 12),
-                  const _StatCard(
+                  _StatCard(
                     title: 'Rerata Stres',
                     icon: Icons.monitor_heart_rounded,
                     iconColor: _orange,
-                    value: '3.4',
+                    value: avgStressText,
                     unit: '/10',
-                    footer: 'Kategori Rendah',
-                    footerColor: _mint,
+                    footer: stressCategory,
+                    footerColor: stressColor,
                     footerIsTag: true,
                   ),
                 ],
@@ -739,13 +819,13 @@ class _StatisticsSection extends StatelessWidget {
                     title: 'Total Prediksi',
                     icon: Icons.psychology_alt_rounded,
                     iconColor: _mint,
-                    value: '28',
+                    value: '${stats.total}',
                     unit: 'Sesi',
-                    footer: '✓ Akurasi tinggi',
+                    footer: hasData ? 'Model: ${stats.dominantModel}' : 'Belum ada sesi',
                     footerColor: colors.onSurfaceVariant,
                   ),
                   const SizedBox(height: 12),
-                  const _DistributionCard(),
+                  _DistributionCard(stats: stats),
                 ],
               ),
             ),
@@ -871,11 +951,17 @@ class _StatCard extends StatelessWidget {
 
 // Kartu ini menampilkan komposisi kualitas tidur dengan indikator berwarna.
 class _DistributionCard extends StatelessWidget {
-  const _DistributionCard();
+  const _DistributionCard({required this.stats});
+
+  final SleepStats stats;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final goodPct = (stats.goodPercent * 100).round();
+    final avgPct = (stats.averagePercent * 100).round();
+    final poorPct = (stats.poorPercent * 100).round();
+    final hasData = stats.total > 0;
 
     return Container(
       width: double.infinity,
@@ -909,25 +995,34 @@ class _DistributionCard extends StatelessWidget {
           const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: const Row(
-              children: [
-                Expanded(
-                  flex: 75,
-                  child: SizedBox(height: 8, child: ColoredBox(color: _mint)),
-                ),
-                Expanded(
-                  flex: 20,
-                  child: SizedBox(height: 8, child: ColoredBox(color: _orange)),
-                ),
-                Expanded(
-                  flex: 5,
-                  child: SizedBox(
+            child: hasData
+                ? Row(
+                    children: [
+                      if (goodPct > 0)
+                        Expanded(
+                          flex: goodPct,
+                          child: const SizedBox(height: 8, child: ColoredBox(color: _mint)),
+                        ),
+                      if (avgPct > 0)
+                        Expanded(
+                          flex: avgPct,
+                          child: const SizedBox(height: 8, child: ColoredBox(color: _orange)),
+                        ),
+                      if (poorPct > 0)
+                        Expanded(
+                          flex: poorPct,
+                          child: const SizedBox(
+                            height: 8,
+                            child: ColoredBox(color: Color(0xFFFF8F8F)),
+                          ),
+                        ),
+                    ],
+                  )
+                : SizedBox(
                     height: 8,
-                    child: ColoredBox(color: Color(0xFFFF8F8F)),
+                    width: double.infinity,
+                    child: ColoredBox(color: colors.surfaceContainerHighest),
                   ),
-                ),
-              ],
-            ),
           ),
           const SizedBox(height: 8),
           Text.rich(
@@ -939,15 +1034,15 @@ class _DistributionCard extends StatelessWidget {
               ),
               children: [
                 TextSpan(
-                  text: '75% Baik',
-                  style: TextStyle(color: _mint),
+                  text: '$goodPct% Baik',
+                  style: const TextStyle(color: _mint),
                 ),
-                TextSpan(text: ' • '),
+                const TextSpan(text: ' • '),
                 TextSpan(
-                  text: '20% Cukup',
-                  style: TextStyle(color: _orange),
+                  text: '$avgPct% Cukup',
+                  style: const TextStyle(color: _orange),
                 ),
-                TextSpan(text: ' • 5% Kurang'),
+                TextSpan(text: ' • $poorPct% Kurang'),
               ],
             ),
           ),

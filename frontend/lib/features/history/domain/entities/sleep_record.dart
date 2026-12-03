@@ -26,17 +26,20 @@ class SleepRecord {
   factory SleepRecord.fromJson(Map<String, dynamic> json) {
     final rawDate = json['created_at']?.toString() ?? '';
     final confidence = _num(json['confidence']) ?? 0;
+    final qualityRaw = json['predicted_quality']?.toString().trim();
+    final modelRaw = json['model_name']?.toString().trim();
+    final userRaw = json['user_nama']?.toString().trim();
     return SleepRecord(
       id: _num(json['id'])?.toInt() ?? 0,
       date: _formatDate(rawDate),
-      quality: json['predicted_quality'] as String? ?? 'Average',
-      modelName: json['model_name'] as String? ?? '-',
-      userNama: json['user_nama'] as String? ?? 'Anonim',
+      quality: (qualityRaw != null && qualityRaw.isNotEmpty) ? qualityRaw : 'Average',
+      modelName: (modelRaw != null && modelRaw.isNotEmpty) ? modelRaw : '-',
+      userNama: (userRaw != null && userRaw.isNotEmpty) ? userRaw : 'Anonim',
       duration: _num(json['sleep_duration'])?.toDouble() ?? 0,
-      score: (confidence * 100).round(),
+      score: (confidence * 100).round().clamp(0, 100),
       stressLevel: _num(json['stress_level'])?.toInt() ?? 0,
       heartRate: _num(json['heart_rate'])?.toInt() ?? 0,
-      createdAt: DateTime.tryParse(rawDate.replaceFirst(' ', 'T')),
+      createdAt: _parseDate(rawDate),
     );
   }
 }
@@ -50,8 +53,14 @@ const _bulan = [
   'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
 ];
 
+DateTime? _parseDate(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return null;
+  return DateTime.tryParse(trimmed.replaceFirst(' ', 'T'));
+}
+
 String _formatDate(String raw) {
-  final dt = DateTime.tryParse(raw.replaceFirst(' ', 'T'));
+  final dt = _parseDate(raw);
   if (dt == null) return raw;
   final jam = dt.hour.toString().padLeft(2, '0');
   final menit = dt.minute.toString().padLeft(2, '0');

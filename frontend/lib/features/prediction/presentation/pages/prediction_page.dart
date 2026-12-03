@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/theme/theme_provider.dart';
 import 'package:frontend/core/widgets/sleepwise_logo.dart';
+import 'package:frontend/features/auth/data/auth_service.dart';
+import 'package:frontend/features/history/presentation/pages/history_page.dart';
 import 'package:frontend/features/prediction/data/repositories/remote_prediction_repository.dart';
 import 'package:frontend/features/prediction/domain/entities/prediction_input.dart';
 import 'package:frontend/features/prediction/domain/entities/prediction_result.dart';
@@ -479,8 +481,10 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
 
     try {
       final predict = PredictSleepQuality(ref.read(predictionRepositoryProvider));
-      final result = await predict(input);
+      final token = ref.read(authSessionProvider)?.token;
+      final result = await predict(input, token: token);
       if (!mounted) return;
+      ref.invalidate(historyProvider);
       setState(() {
         _result = result;
         _loading = false;

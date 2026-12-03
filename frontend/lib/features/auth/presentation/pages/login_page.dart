@@ -44,7 +44,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       final user = await ref.read(authApiProvider).login(email, password);
       if (!mounted) return;
       ref.read(authSessionProvider.notifier).set(user);
-      Navigator.pushReplacementNamed(context, '/main');
+      Navigator.pushNamedAndRemoveUntil(context, '/main', (route) => false);
     } on AuthException catch (e) {
       if (!mounted) return;
       setState(() => _error = e.message);

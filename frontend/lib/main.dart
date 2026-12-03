@@ -1,20 +1,34 @@
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/navigation/app_routes.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
+import 'features/auth/data/auth_service.dart';
 import 'features/notifications/domain/entities/app_notification.dart';
 import 'features/notifications/presentation/providers/notification_provider.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Load saved authentication session
+  final prefs = await SharedPreferences.getInstance();
+  final savedUser = AuthSession.loadSaved(prefs);
+
   runApp(
-    // Wajib dibungkus ProviderScope agar Riverpod aktif secara global
-    const ProviderScope(
-      child: SleepWiseApp(),
+    ProviderScope(
+      overrides: [
+        initialAuthUserProvider.overrideWithValue(savedUser),
+      ],
+      child: SleepWiseApp(
+        initialRoute: savedUser != null
+            ? AppRoutes.main
+            : AppRoutes.initialRoute,
+      ),
     ),
   );
 }
@@ -34,16 +48,24 @@ class SleepWiseApp extends ConsumerStatefulWidget {
 class _SleepWiseAppState extends ConsumerState<SleepWiseApp> {
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   final _navigatorKey = GlobalKey<NavigatorState>();
+
   StreamSubscription<AppNotification>? _alertSub;
   StreamSubscription<String?>? _tapSub;
 
   @override
   void initState() {
     super.initState();
+
     final scheduler = ref.read(notificationSchedulerProvider);
-    _alertSub = scheduler.foregroundAlerts.listen(_showInAppNotificationBanner);
+
+    _alertSub = scheduler.foregroundAlerts.listen(
+      _showInAppNotificationBanner,
+    );
+
     _tapSub = scheduler.notificationTaps.listen((_) {
-      _navigatorKey.currentState?.pushNamed(AppRoutes.notifications);
+      _navigatorKey.currentState?.pushNamed(
+        AppRoutes.notifications,
+      );
     });
   }
 
@@ -60,19 +82,23 @@ class _SleepWiseAppState extends ConsumerState<SleepWiseApp> {
 
     final Color accentColor;
     final IconData iconData;
+
     switch (notification.type) {
       case NotificationType.digitalSunset:
         accentColor = AppTheme.accentOrange;
         iconData = Icons.smartphone_rounded;
         break;
+
       case NotificationType.bedtimeStreak:
         accentColor = const Color(0xFFFF5252);
         iconData = Icons.local_fire_department_rounded;
         break;
+
       case NotificationType.circadianMilestone:
         accentColor = AppTheme.secondary;
         iconData = Icons.emoji_events_rounded;
         break;
+
       case NotificationType.general:
         accentColor = AppTheme.primary;
         iconData = Icons.notifications_active_rounded;
@@ -89,7 +115,9 @@ class _SleepWiseAppState extends ConsumerState<SleepWiseApp> {
           backgroundColor: const Color(0xFF192238),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: accentColor.withValues(alpha: 0.6)),
+            side: BorderSide(
+              color: accentColor.withValues(alpha: 0.6),
+            ),
           ),
           content: Row(
             children: [
@@ -129,7 +157,9 @@ class _SleepWiseAppState extends ConsumerState<SleepWiseApp> {
             label: 'Lihat',
             textColor: accentColor,
             onPressed: () {
-              _navigatorKey.currentState?.pushNamed(AppRoutes.notifications);
+              _navigatorKey.currentState?.pushNamed(
+                AppRoutes.notifications,
+              );
             },
           ),
         ),
@@ -138,9 +168,10 @@ class _SleepWiseAppState extends ConsumerState<SleepWiseApp> {
 
   @override
   Widget build(BuildContext context) {
-    // Pantau status tema dari Riverpod (true = dark, false = light)
+    // Pantau status tema dari Riverpod
     final isDarkMode = ref.watch(themeModeProvider);
-    // Pastikan jadwal notifikasi otomatis tersinkron sejak aplikasi dibuka.
+
+    // Sinkronisasi jadwal notifikasi otomatis
     ref.watch(notificationSettingsProvider);
 
     return MaterialApp(
@@ -148,11 +179,11 @@ class _SleepWiseAppState extends ConsumerState<SleepWiseApp> {
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: _messengerKey,
       navigatorKey: _navigatorKey,
-      // Daftarkan kedua tema
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      // Ganti mode secara otomatis mengikuti perubahan provider
-      themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
+      themeMode: isDarkMode
+          ? ThemeMode.dark
+          : ThemeMode.light,
       initialRoute: widget.initialRoute,
       routes: AppRoutes.routes,
     );
