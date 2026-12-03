@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/core/navigation/app_routes.dart';
+import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/theme/theme_provider.dart';
 import 'package:frontend/core/widgets/sleepwise_logo.dart';
+import '../../../notifications/domain/entities/app_notification.dart';
+import '../../../notifications/presentation/providers/notification_provider.dart';
 import '../../../history/domain/entities/sleep_record.dart';
 import '../../../history/presentation/pages/history_page.dart';
 import '../../../profile/presentation/providers/user_profile_provider.dart';
@@ -146,8 +149,10 @@ class _DashboardContent extends ConsumerWidget {
           subtitle,
           style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
         ),
-        const SizedBox(height: 22),
-        _SleepSummaryCard(latest: latest, isLoading: historyAsync.isLoading),
+        const SizedBox(height: 16),
+        const _ActiveNotificationBanner(),
+        const SizedBox(height: 16),
+        const _SleepSummaryCard(),
         const SizedBox(height: 28),
         _PredictionBanner(
           onTap: () {
@@ -225,6 +230,49 @@ class _DashboardHeader extends ConsumerWidget {
             color: isDarkMode ? const Color(0xFF60A5FA) : Colors.amber,
           ),
         ),
+        Consumer(
+          builder: (context, ref, _) {
+            final unreadCount = ref.watch(unreadNotificationsCountProvider);
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                IconButton(
+                  tooltip: 'Notifikasi',
+                  icon: const Icon(Icons.notifications_outlined),
+                  onPressed: () {
+                    Navigator.pushNamed(context, AppRoutes.notifications);
+                  },
+                ),
+                if (unreadCount > 0)
+                  Positioned(
+                    right: 6,
+                    top: 6,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFFF5252),
+                        shape: BoxShape.circle,
+                      ),
+                      constraints: const BoxConstraints(
+                        minWidth: 16,
+                        minHeight: 16,
+                      ),
+                      child: Text(
+                        '$unreadCount',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(width: 4),
         GestureDetector(
           onTap: onProfileTap,
           child: MouseRegion(
@@ -242,7 +290,133 @@ class _DashboardHeader extends ConsumerWidget {
   }
 }
 
-// Kartu ringkasan tidur merangkum skor, durasi, detak jantung, dan stres terakhir.
+// Banner ringkas yang menampilkan notifikasi aktif (Digital Sunset / Streak / Milestone)
+class _ActiveNotificationBanner extends ConsumerWidget {
+  const _ActiveNotificationBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notifications = ref.watch(notificationsProvider);
+    final unreadList = notifications.where((n) => !n.isRead).toList();
+
+    if (unreadList.isEmpty) return const SizedBox.shrink();
+
+    final activeNotif = unreadList.first;
+    final colors = Theme.of(context).colorScheme;
+    final isDark = colors.brightness == Brightness.dark;
+
+    final Color accentColor;
+    final IconData iconData;
+    switch (activeNotif.type) {
+      case NotificationType.digitalSunset:
+        accentColor = AppTheme.accentOrange;
+        iconData = Icons.smartphone_rounded;
+        break;
+      case NotificationType.bedtimeStreak:
+        accentColor = const Color(0xFFFF5252);
+        iconData = Icons.local_fire_department_rounded;
+        break;
+      case NotificationType.circadianMilestone:
+        accentColor = AppTheme.secondary;
+        iconData = Icons.emoji_events_rounded;
+        break;
+      case NotificationType.general:
+        accentColor = AppTheme.primary;
+        iconData = Icons.notifications_active_rounded;
+        break;
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1B2338) : const Color(0xFFEFF4FF),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: accentColor.withValues(alpha: 0.35),
+          width: 1.2,
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: accentColor.withValues(alpha: 0.15),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(iconData, color: accentColor, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      activeNotif.categoryLabel.toUpperCase(),
+                      style: TextStyle(
+                        color: accentColor,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '• ${activeNotif.timeAgo}',
+                      style: TextStyle(
+                        color: colors.onSurfaceVariant,
+                        fontSize: 9.5,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  activeNotif.message,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: colors.onSurface,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          InkWell(
+            onTap: () {
+              Navigator.pushNamed(context, AppRoutes.notifications);
+            },
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: accentColor.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'Lihat',
+                style: TextStyle(
+                  color: accentColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Kartu ringkasan tidur merangkum skor, durasi, detak jantung, stres, dan layar.
 class _SleepSummaryCard extends StatelessWidget {
   const _SleepSummaryCard({this.latest, this.isLoading = false});
 
