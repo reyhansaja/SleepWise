@@ -5,6 +5,7 @@ import 'package:frontend/core/theme/theme_provider.dart';
 import 'package:frontend/core/widgets/sleepwise_logo.dart';
 import 'package:frontend/features/auth/data/auth_service.dart';
 import 'package:frontend/features/history/presentation/pages/history_page.dart';
+import 'package:frontend/features/onboarding/presentation/providers/onboarding_provider.dart';
 import 'package:frontend/features/prediction/data/repositories/remote_prediction_repository.dart';
 import 'package:frontend/features/prediction/domain/entities/prediction_input.dart';
 import 'package:frontend/features/prediction/domain/entities/prediction_result.dart';
@@ -485,6 +486,7 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
       final result = await predict(input, token: token);
       if (!mounted) return;
       ref.invalidate(historyProvider);
+      ref.read(onboardingProvider.notifier).completeStep('first_predict');
       setState(() {
         _result = result;
         _loading = false;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../domain/entities/user_profile.dart';
 import '../providers/user_profile_provider.dart';
 import '../widgets/avatar_picker_sheet.dart';
@@ -130,6 +131,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     );
 
     ref.read(userProfileProvider.notifier).updateProfile(updated);
+    ref.read(onboardingProvider.notifier).completeStep('edit_profile');
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
