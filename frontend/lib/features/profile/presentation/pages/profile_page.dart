@@ -633,18 +633,21 @@ class ProfilePage extends ConsumerWidget {
             ),
             iconColor: AppTheme.accentBlue, // Menambahkan warna biru
           ),
-          _buildListItem(
-            context,
-            Icons.help_outline,
-            'Pusat Bantuan & Metodologi ML',
-            'Dokumentasi transparansi data klinis',
-            Icon(
-              Icons.chevron_right,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              size: 16,
+          GestureDetector(
+            onTap: () => Navigator.pushNamed(context, AppRoutes.onboarding),
+            child: _buildListItem(
+              context,
+              Icons.help_outline,
+              'Pusat Bantuan & Panduan Pengguna',
+              'Panduan langkah awal & transparansi ML',
+              Icon(
+                Icons.chevron_right,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                size: 16,
+              ),
+              iconColor: AppTheme.warning, // Menambahkan warna oranye/kuning
+              isLast: true,
             ),
-            iconColor: AppTheme.warning, // Menambahkan warna oranye/kuning
-            isLast: true,
           ),
         ],
       ),

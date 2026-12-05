@@ -1,22 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/home/presentation/pages/dashboard_view.dart';
 import '../../features/history/presentation/pages/history_page.dart';
+import '../../features/onboarding/presentation/providers/onboarding_provider.dart';
 import '../../features/prediction/presentation/pages/prediction_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/statistics/presentation/pages/statistics_page.dart';
 import '../theme/app_theme.dart';
 
-class MainShell extends StatefulWidget {
+class MainShell extends ConsumerStatefulWidget {
   final int initialIndex;
 
   const MainShell({super.key, this.initialIndex = 0});
 
   @override
-  State<MainShell> createState() => _MainShellState();
+  ConsumerState<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends ConsumerState<MainShell> {
   late int _currentIndex;
 
   @override
@@ -25,13 +27,20 @@ class _MainShellState extends State<MainShell> {
     _currentIndex = widget.initialIndex;
   }
 
+  void _selectTab(int index) {
+    if (index == 2 || index == 3) {
+      ref.read(onboardingProvider.notifier).completeStep('history_stats');
+    }
+    setState(() => _currentIndex = index);
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
       canPop: _currentIndex == 0,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _currentIndex != 0) {
-          setState(() => _currentIndex = 0);
+          _selectTab(0);
         }
       },
       child: Scaffold(body: _buildBody(), bottomNavigationBar: _buildBottomNav()),
@@ -43,7 +52,7 @@ class _MainShellState extends State<MainShell> {
       case 0:
         return DashboardView(
           showBottomNav: false,
-          onTabSelected: (index) => setState(() => _currentIndex = index),
+          onTabSelected: _selectTab,
         );
       case 1:
         return const PredictionPage();
@@ -113,7 +122,7 @@ class _MainShellState extends State<MainShell> {
       ),
       child: BottomNavigationBar(
         currentIndex: _currentIndex,
-        onTap: (index) => setState(() => _currentIndex = index),
+        onTap: _selectTab,
         backgroundColor: colors.surface,
         selectedItemColor: colors.primary,
         unselectedItemColor: colors.onSurfaceVariant,
