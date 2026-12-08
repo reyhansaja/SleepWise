@@ -155,14 +155,6 @@ class OnboardingChecklistCard extends ConsumerWidget {
                                     : TextDecoration.none,
                               ),
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              step.shortDescription,
-                              style: TextStyle(
-                                color: colors.onSurfaceVariant,
-                                fontSize: 11,
-                              ),
-                            ),
                           ],
                         ),
                       ),
