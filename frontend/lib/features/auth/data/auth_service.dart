@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -67,6 +68,9 @@ class AuthApi {
         'kata_sandi': kataSandi,
       });
 
+  Future<AuthUser> googleLogin(String idToken) =>
+      _post('/auth/google', {'id_token': idToken});
+
   Future<AuthUser> _post(String path, Map<String, String> body) async {
     final http.Response res;
     try {
@@ -92,6 +96,59 @@ class AuthApi {
     throw AuthException(details ?? (data['error'] as String?) ?? 'Permintaan gagal.');
   }
 }
+
+abstract interface class GoogleAuthClient {
+  Future<String?> signIn();
+}
+
+class PlatformGoogleAuthClient implements GoogleAuthClient {
+  PlatformGoogleAuthClient({GoogleSignIn? googleSignIn})
+    : _googleSignIn = googleSignIn ?? GoogleSignIn.instance;
+
+  final GoogleSignIn _googleSignIn;
+  Future<void>? _initialization;
+
+  @override
+  Future<String?> signIn() async {
+    const serverClientId = String.fromEnvironment(
+      'GOOGLE_SERVER_CLIENT_ID',
+      defaultValue:
+          '688504935955-5jm50957vjuhh8mgrpbtbue8ps3sgfgi.apps.googleusercontent.com',
+    );
+    if (serverClientId.isEmpty) {
+      throw AuthException(
+        'Google sign-in belum dikonfigurasi. Isi GOOGLE_SERVER_CLIENT_ID saat menjalankan aplikasi.',
+      );
+    }
+
+    try {
+      await (_initialization ??= _googleSignIn.initialize(
+        serverClientId: serverClientId,
+      ));
+      if (!_googleSignIn.supportsAuthenticate()) {
+        throw AuthException(
+          'Google sign-in saat ini tersedia di Android dan iOS.',
+        );
+      }
+
+      final account = await _googleSignIn.authenticate();
+      final idToken = account.authentication.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        throw AuthException(
+          'Google tidak memberikan ID token. Periksa konfigurasi OAuth.',
+        );
+      }
+      return idToken;
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) return null;
+      throw AuthException(e.description ?? 'Google sign-in gagal.');
+    }
+  }
+}
+
+final googleAuthClientProvider = Provider<GoogleAuthClient>(
+  (ref) => PlatformGoogleAuthClient(),
+);
 
 final authApiProvider = Provider<AuthApi>((ref) => AuthApi());
 

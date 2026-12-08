@@ -78,6 +78,36 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     }
   }
 
+  Future<void> _submitGoogle() async {
+    if (!_agreeTerms) {
+      setState(() => _error = 'Setujui Ketentuan Layanan untuk melanjutkan.');
+      return;
+    }
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      final idToken = await ref.read(googleAuthClientProvider).signIn();
+      if (idToken == null) return;
+
+      final user = await ref.read(authApiProvider).googleLogin(idToken);
+      if (!mounted) return;
+      ref.read(authSessionProvider.notifier).set(user);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Berhasil masuk dengan Google.')),
+      );
+      Navigator.pushNamedAndRemoveUntil(context, '/main', (route) => false);
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -478,7 +508,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                 width: double.infinity,
                 height: 48,
                 child: OutlinedButton(
-                  onPressed: () {},
+                  onPressed: _loading ? null : _submitGoogle,
                   style: OutlinedButton.styleFrom(
                     backgroundColor: AppAuthColors.containerBg(context),
                     foregroundColor: colors.onSurface,

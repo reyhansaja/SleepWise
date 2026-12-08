@@ -39,6 +39,25 @@ Login/register memanggil backend Flask (`backend/`) lewat `lib/features/auth/dat
 - Backend harus jalan lebih dulu: `python backend/app.py` (butuh MySQL).
 - Token disimpan di `authSessionProvider` (memori saja, hilang saat app ditutup).
 
+### Daftar cepat dengan Google
+
+Tombol Google memperoleh ID token di Android/iOS dan mengirimkannya ke
+`POST /api/auth/google`; backend memverifikasi token dan membuat akun bila
+email terverifikasi belum terdaftar. Buat Web OAuth client ID di Google Cloud
+Console, masukkan nilainya ke `GOOGLE_CLIENT_ID` dalam `backend/.env`, lalu
+jalankan Flutter seperti biasa. Web Client ID yang sudah dikonfigurasi menjadi
+default di aplikasi:
+
+```powershell
+flutter run
+```
+
+Android juga memerlukan Android OAuth client yang terdaftar dengan package
+`com.example.frontend` dan SHA-1 debug signing key. Lihat
+[`backend/README.md`](../backend/README.md#daftarlogin-dengan-google) untuk
+langkah konfigurasi OAuth lebih lanjut. Jangan masukkan OAuth client secret
+ke aplikasi.
+
 Test:
 ```powershell
 flutter test test/auth_flow_test.dart                     # alur UI, klien HTTP palsu

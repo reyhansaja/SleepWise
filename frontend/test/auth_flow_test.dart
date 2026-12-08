@@ -11,8 +11,12 @@ import 'package:frontend/features/auth/presentation/pages/register_page.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-Widget _app(AuthApi api) => ProviderScope(
-      overrides: [authApiProvider.overrideWithValue(api)],
+Widget _app(AuthApi api, {GoogleAuthClient? googleAuthClient}) => ProviderScope(
+      overrides: [
+        authApiProvider.overrideWithValue(api),
+        if (googleAuthClient != null)
+          googleAuthClientProvider.overrideWithValue(googleAuthClient),
+      ],
       child: MaterialApp(
         initialRoute: '/login',
         routes: {
@@ -28,7 +32,7 @@ String _userJson(Map<String, dynamic> body) => jsonEncode({
       'data': {
         'id': 7,
         'nama_lengkap': body['nama_lengkap'] ?? 'Budi',
-        'email': body['email'],
+        'email': body['email'] ?? 'google@sleepwise.test',
         'role': 'user',
         'token': 'token-palsu',
       },
@@ -50,6 +54,15 @@ String _userJson(Map<String, dynamic> body) => jsonEncode({
     }),
   );
   return (api: api, sent: () => sent);
+}
+
+class _FakeGoogleAuthClient implements GoogleAuthClient {
+  _FakeGoogleAuthClient(this.token);
+
+  final String token;
+
+  @override
+  Future<String?> signIn() async => token;
 }
 
 void _enlargeView(WidgetTester tester) {
@@ -107,6 +120,26 @@ void main() {
       'email': 'baru@sleepwise.test',
       'kata_sandi': 'rahasia123',
     });
+    expect(find.text('BERANDA'), findsOneWidget);
+  });
+
+  testWidgets('Google sign-in mengirim ID token lalu membuka beranda', (tester) async {
+    _enlargeView(tester);
+    final fake = _fake(200);
+
+    await tester.pumpWidget(
+      _app(
+        fake.api,
+        googleAuthClient: _FakeGoogleAuthClient('google-id-token'),
+      ),
+    );
+    await tester.tap(find.text('Daftar Sekarang'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Daftar Cepat dengan Google'));
+    await tester.pumpAndSettle();
+
+    expect(fake.sent(), {'id_token': 'google-id-token'});
     expect(find.text('BERANDA'), findsOneWidget);
   });
 }
