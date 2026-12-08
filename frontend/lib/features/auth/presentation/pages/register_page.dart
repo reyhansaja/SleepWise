@@ -8,6 +8,13 @@ import 'package:frontend/core/theme/theme_provider.dart';
 import 'package:frontend/features/auth/data/auth_service.dart';
 import 'package:frontend/features/onboarding/presentation/providers/onboarding_provider.dart';
 
+List<bool> _passwordRequirementChecks(String password) => [
+  password.length >= 8,
+  RegExp(r'[A-Z]').hasMatch(password),
+  RegExp(r'[0-9]').hasMatch(password),
+  RegExp(r'[^A-Za-z0-9\s]').hasMatch(password),
+];
+
 class RegisterPage extends ConsumerStatefulWidget {
   const RegisterPage({super.key});
 
@@ -47,8 +54,11 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       setState(() => _error = 'Format email tidak valid.');
       return;
     }
-    if (sandi.length < 8) {
-      setState(() => _error = 'Kata sandi minimal 8 karakter.');
+    if (!_passwordRequirementChecks(sandi).every((passed) => passed)) {
+      setState(
+        () => _error =
+            'Kata sandi minimal 8 karakter, harus mengandung huruf besar, angka, dan karakter khusus.',
+      );
       return;
     }
     if (sandi != _confirmCtrl.text) {
@@ -75,9 +85,8 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       );
       Navigator.pushNamedAndRemoveUntil(
         context,
-        AppRoutes.onboarding,
+        AppRoutes.newUserSetup,
         (route) => false,
-        arguments: true,
       );
     } on AuthException catch (e) {
       if (!mounted) return;
@@ -130,6 +139,15 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     final badgeAccent = isDarkMode
         ? const Color(0xFF34D399)
         : const Color(0xFF047857);
+    final passwordChecks = _passwordRequirementChecks(_passwordCtrl.text);
+    final passwordStrength = passwordChecks.where((passed) => passed).length;
+    final isPasswordStrong = passwordStrength == passwordChecks.length;
+    final missingPasswordRequirements = <String>[
+      if (!passwordChecks[0]) '8 karakter',
+      if (!passwordChecks[1]) '1 huruf besar',
+      if (!passwordChecks[2]) '1 angka',
+      if (!passwordChecks[3]) '1 karakter khusus',
+    ];
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -191,7 +209,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                             const SleepWiseLogo(size: 18),
                             const SizedBox(width: 6),
                             Text(
-                              'SleepWise ML',
+                              'SleepWise',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: colors.onSurface,
@@ -205,38 +223,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
-
-              // Green Badge
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: badgeAccent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: badgeAccent.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.nightlight_round, size: 14, color: badgeAccent),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Circadian Rhythm Sanctuary',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: badgeAccent,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 30),
 
               // Title
               Text(
@@ -289,14 +276,22 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _buildFormLabel(context, Icons.lock_outline, 'Kata Sandi'),
-                  const Row(
+                  Row(
                     children: [
-                      Icon(Icons.circle, size: 8, color: Color(0xFF10B981)),
-                      SizedBox(width: 4),
+                      Icon(
+                        Icons.circle,
+                        size: 8,
+                        color: isPasswordStrong
+                            ? badgeAccent
+                            : colors.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 4),
                       Text(
-                        'Kuat',
+                        isPasswordStrong ? 'Kuat' : 'Belum kuat',
                         style: TextStyle(
-                          color: Color(0xFF10B981),
+                          color: isPasswordStrong
+                              ? badgeAccent
+                              : colors.onSurfaceVariant,
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                         ),
@@ -310,6 +305,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                 controller: _passwordCtrl,
                 obscureText: _isObscure,
                 textInputAction: TextInputAction.next,
+                onChanged: (_) => setState(() {}),
                 style: TextStyle(color: colors.onSurface, fontSize: 14),
                 decoration: _buildInputDecoration(
                   context: context,
@@ -336,7 +332,9 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                       height: 4,
                       margin: EdgeInsets.only(right: index == 3 ? 0 : 6),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF10B981),
+                        color: index < passwordStrength
+                            ? badgeAccent
+                            : colors.outlineVariant,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -350,14 +348,20 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
-                    Icons.check_circle_outline,
-                    color: badgeAccent,
+                    isPasswordStrong
+                        ? Icons.check_circle_outline
+                        : Icons.info_outline,
+                    color: isPasswordStrong
+                        ? badgeAccent
+                        : colors.onSurfaceVariant,
                     size: 16,
                   ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'Kombinasi huruf besar, angka & karakter khusus terpenuhi',
+                      isPasswordStrong
+                          ? 'Kombinasi huruf besar, angka & karakter khusus terpenuhi'
+                          : 'Perlu: ${missingPasswordRequirements.join(', ')}',
                       style: TextStyle(
                         color: colors.onSurfaceVariant,
                         fontSize: 12,

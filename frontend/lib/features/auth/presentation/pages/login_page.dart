@@ -104,7 +104,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 const SleepWiseLogo(size: 76),
                 const SizedBox(height: 20),
 
-                // Title + Badge
+                // Title
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -114,42 +114,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         fontSize: 26,
                         fontWeight: FontWeight.bold,
                         color: AppAuthColors.textMain(context),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isDarkMode
-                            ? const Color(0xFF0F293A)
-                            : const Color(0xFFE0F2FE),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: isDarkMode
-                              ? const Color(0xFF1E4C5B)
-                              : const Color(0xFFBAE6FD),
-                        ),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(
-                            Icons.auto_awesome,
-                            size: 12,
-                            color: Color(0xFF2DD4BF),
-                          ),
-                          SizedBox(width: 4),
-                          Text(
-                            'ML Analytics',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Color(0xFF2DD4BF),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
                       ),
                     ),
                   ],

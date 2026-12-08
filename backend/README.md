@@ -162,7 +162,7 @@ Backend memerlukan MySQL aktif untuk membuat atau mengambil akun.
 | --- | --- |
 | `nama_lengkap` | wajib, minimal 3 karakter (alias: `full_name`, `nama`) |
 | `email` | wajib, format email, unik, disimpan huruf kecil |
-| `kata_sandi` | wajib, minimal 8 karakter (alias: `password`) |
+| `kata_sandi` | wajib, minimal 8 karakter dengan huruf besar, angka, dan karakter khusus (alias: `password`) |
 
 Error: `400` validasi (dengan `details`), `409` email sudah terdaftar,
 `401` email/kata sandi salah atau token tidak valid, `403` bukan admin,
