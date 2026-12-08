@@ -56,6 +56,7 @@ Bila MySQL mati, backend tetap melayani prediksi; field `stored` bernilai `false
 | --- | --- | --- |
 | POST | `/api/auth/register` | daftar akun baru (role selalu `user`) |
 | POST | `/api/auth/login` | login email + kata sandi, dapat token |
+| POST | `/api/auth/google` | daftar/login dengan Google ID token terverifikasi |
 | GET | `/api/auth/me` | profil pemilik token |
 | GET | `/api/auth/users` | daftar akun (khusus role `admin`) |
 | GET | `/api/health` | status backend, MySQL, model aktif |
@@ -131,6 +132,31 @@ Respons login/register (HTTP 201 untuk register):
 ```
 
 Token dipakai di header `Authorization: Bearer <token>`.
+
+### Daftar/login dengan Google
+
+Endpoint `POST /api/auth/google` menerima Google ID token, memverifikasinya
+terhadap Web OAuth client ID, lalu membuat akun `user` jika email terverifikasi
+belum terdaftar. Buat OAuth consent screen dan Web application client di Google
+Cloud Console, lalu isi `GOOGLE_CLIENT_ID` di `backend/.env` dengan client ID
+berakhiran `apps.googleusercontent.com`. Flutter sudah memakai Web client ID
+SleepWise sebagai default, jadi dari root repository cukup jalankan:
+
+```powershell
+cd frontend
+flutter run
+```
+
+Untuk Android, buat juga Android OAuth client di Google Cloud Console dengan
+package `com.example.frontend` dan SHA-1 debug signing key. Dapatkan SHA-1 dari
+`frontend\android` dengan `.\gradlew.bat signingReport`. Jangan menaruh OAuth
+client secret di aplikasi; backend hanya memerlukan client ID. Jika Web client
+ID berubah, perbarui nilai default `GOOGLE_SERVER_CLIENT_ID` di
+`frontend/lib/features/auth/data/auth_service.dart` agar sama dengan
+`GOOGLE_CLIENT_ID`.
+
+Alur interaktif ini tersedia untuk Android/iOS yang sudah dikonfigurasi.
+Backend memerlukan MySQL aktif untuk membuat atau mengambil akun.
 
 | Field | Aturan |
 | --- | --- |
