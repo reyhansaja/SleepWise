@@ -12,31 +12,31 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 Widget _app(AuthApi api, {GoogleAuthClient? googleAuthClient}) => ProviderScope(
-      overrides: [
-        authApiProvider.overrideWithValue(api),
-        if (googleAuthClient != null)
-          googleAuthClientProvider.overrideWithValue(googleAuthClient),
-      ],
-      child: MaterialApp(
-        initialRoute: '/login',
-        routes: {
-          '/login': (_) => const LoginPage(),
-          '/register': (_) => const RegisterPage(),
-          '/main': (_) => const Scaffold(body: Text('BERANDA')),
-        },
-      ),
-    );
+  overrides: [
+    authApiProvider.overrideWithValue(api),
+    if (googleAuthClient != null)
+      googleAuthClientProvider.overrideWithValue(googleAuthClient),
+  ],
+  child: MaterialApp(
+    initialRoute: '/login',
+    routes: {
+      '/login': (_) => const LoginPage(),
+      '/register': (_) => const RegisterPage(),
+      '/main': (_) => const Scaffold(body: Text('BERANDA')),
+    },
+  ),
+);
 
 String _userJson(Map<String, dynamic> body) => jsonEncode({
-      'status': 'success',
-      'data': {
-        'id': 7,
-        'nama_lengkap': body['nama_lengkap'] ?? 'Budi',
-        'email': body['email'] ?? 'google@sleepwise.test',
-        'role': 'user',
-        'token': 'token-palsu',
-      },
-    });
+  'status': 'success',
+  'data': {
+    'id': 7,
+    'nama_lengkap': body['nama_lengkap'] ?? 'Budi',
+    'email': body['email'] ?? 'google@sleepwise.test',
+    'role': 'user',
+    'token': 'token-palsu',
+  },
+});
 
 /// AuthApi dengan klien palsu: selalu balas [status]; rekam body yang dikirim.
 ({AuthApi api, Map<String, dynamic>? Function() sent}) _fake(int status) {
@@ -47,7 +47,10 @@ String _userJson(Map<String, dynamic> body) => jsonEncode({
       return http.Response(
         status < 300
             ? _userJson(sent!)
-            : jsonEncode({'status': 'error', 'error': 'email atau kata sandi salah'}),
+            : jsonEncode({
+                'status': 'error',
+                'error': 'email atau kata sandi salah',
+              }),
         status,
         headers: {'content-type': 'application/json'},
       );
@@ -57,12 +60,16 @@ String _userJson(Map<String, dynamic> body) => jsonEncode({
 }
 
 class _FakeGoogleAuthClient implements GoogleAuthClient {
-  _FakeGoogleAuthClient(this.token);
+  _FakeGoogleAuthClient({this.token, this.error});
 
-  final String token;
+  final String? token;
+  final AuthException? error;
 
   @override
-  Future<String?> signIn() async => token;
+  Future<String?> signIn() async {
+    if (error != null) throw error!;
+    return token;
+  }
 }
 
 void _enlargeView(WidgetTester tester) {
@@ -72,7 +79,9 @@ void _enlargeView(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('login salah menampilkan pesan error dari backend', (tester) async {
+  testWidgets('login salah menampilkan pesan error dari backend', (
+    tester,
+  ) async {
     _enlargeView(tester);
     final fake = _fake(401);
 
@@ -96,11 +105,16 @@ void main() {
     await tester.tap(find.text('Masuk ke Akun'));
     await tester.pumpAndSettle();
 
-    expect(fake.sent(), {'email': 'budi@sleepwise.test', 'kata_sandi': 'rahasia123'});
+    expect(fake.sent(), {
+      'email': 'budi@sleepwise.test',
+      'kata_sandi': 'rahasia123',
+    });
     expect(find.text('BERANDA'), findsOneWidget);
   });
 
-  testWidgets('register mengirim nama lengkap, email, kata sandi', (tester) async {
+  testWidgets('register mengirim nama lengkap, email, kata sandi', (
+    tester,
+  ) async {
     _enlargeView(tester);
     final fake = _fake(201);
 
@@ -123,14 +137,16 @@ void main() {
     expect(find.text('BERANDA'), findsOneWidget);
   });
 
-  testWidgets('Google sign-in mengirim ID token lalu membuka beranda', (tester) async {
+  testWidgets('Google sign-in mengirim ID token lalu membuka beranda', (
+    tester,
+  ) async {
     _enlargeView(tester);
     final fake = _fake(200);
 
     await tester.pumpWidget(
       _app(
         fake.api,
-        googleAuthClient: _FakeGoogleAuthClient('google-id-token'),
+        googleAuthClient: _FakeGoogleAuthClient(token: 'google-id-token'),
       ),
     );
     await tester.tap(find.text('Daftar Sekarang'));
@@ -141,5 +157,29 @@ void main() {
 
     expect(fake.sent(), {'id_token': 'google-id-token'});
     expect(find.text('BERANDA'), findsOneWidget);
+  });
+
+  testWidgets('Google sign-in error ditampilkan di halaman registrasi', (
+    tester,
+  ) async {
+    _enlargeView(tester);
+    final fake = _fake(401);
+
+    await tester.pumpWidget(
+      _app(
+        fake.api,
+        googleAuthClient: _FakeGoogleAuthClient(
+          error: AuthException('Google OAuth Android belum sesuai.'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Daftar Sekarang'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Daftar Cepat dengan Google'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Google OAuth Android belum sesuai.'), findsOneWidget);
+    expect(find.text('BERANDA'), findsNothing);
   });
 }
