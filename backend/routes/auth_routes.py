@@ -1,6 +1,10 @@
 """Autentikasi: register (role user), login email+kata sandi, profil, daftar user (admin)."""
 import re
+import secrets
 
+from google.auth.exceptions import TransportError
+from google.auth.transport.requests import Request as GoogleAuthRequest
+from google.oauth2 import id_token as google_id_token
 from flask import Blueprint, jsonify, request
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -92,6 +96,67 @@ def register():
         "message": "registrasi berhasil",
         "data": {**public_user(user), "token": make_token(user)},
     }), 201
+
+
+@auth_bp.post("/google")
+def google_login():
+    if not Config.GOOGLE_CLIENT_ID:
+        return _error("Google sign-in belum dikonfigurasi di backend", 503)
+
+    payload = request.get_json(silent=True) or {}
+    credential = payload.get("id_token")
+    if not isinstance(credential, str) or not credential.strip() or len(credential) > 8192:
+        return _error("id_token Google wajib diisi", 400)
+
+    try:
+        claims = google_id_token.verify_oauth2_token(
+            credential.strip(), GoogleAuthRequest(), Config.GOOGLE_CLIENT_ID
+        )
+    except ValueError:
+        return _error("token Google tidak valid", 401)
+    except TransportError:
+        return _error("layanan verifikasi Google sedang tidak tersedia", 503)
+
+    email = claims.get("email")
+    if (
+        not isinstance(email, str)
+        or len(email) > 191
+        or not _EMAIL_RE.match(email)
+        or claims.get("email_verified") is not True
+        or not claims.get("sub")
+    ):
+        return _error("akun Google harus memiliki email terverifikasi", 401)
+    email = email.lower()
+
+    user = db.query_one(
+        "SELECT id, full_name, email, role FROM users WHERE email = %s", (email,)
+    )
+    if user is None:
+        name = claims.get("name")
+        name = name.strip() if isinstance(name, str) else ""
+        if not name:
+            name = email.split("@", 1)[0]
+        name = name[:100]
+        password_hash = generate_password_hash(secrets.token_urlsafe(32))
+        user_id = db.execute(
+            "INSERT INTO users (full_name, email, password_hash, role) "
+            "VALUES (%s, %s, %s, %s) "
+            "ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)",
+            (name, email, password_hash, "user"),
+        )
+        if user_id is None:
+            return _error("database tidak tersedia", 503)
+        user = db.query_one(
+            "SELECT id, full_name, email, role FROM users WHERE id = %s", (user_id,)
+        )
+        if user is None:
+            return _error("database tidak tersedia", 503)
+
+    return jsonify({
+        "status": "success",
+        "message": "login Google berhasil",
+        "data": {**public_user(user), "token": make_token(user)},
+    })
 
 
 @auth_bp.post("/login")
