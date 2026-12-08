@@ -75,3 +75,31 @@ CREATE TABLE IF NOT EXISTS training_runs (
     INDEX idx_training_runs_created_at (created_at)
 );
 
+-- Pengaturan notifikasi sirkadian & kebiasaan pengguna.
+CREATE TABLE IF NOT EXISTS user_notification_settings (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT UNSIGNED NOT NULL,
+    digital_sunset_enabled TINYINT(1) NOT NULL DEFAULT 1,
+    bedtime_streak_enabled TINYINT(1) NOT NULL DEFAULT 1,
+    circadian_milestone_enabled TINYINT(1) NOT NULL DEFAULT 1,
+    push_notification_enabled TINYINT(1) NOT NULL DEFAULT 1,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_user_notif_settings (user_id),
+    CONSTRAINT fk_notif_settings_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+-- Daftar notifikasi (Digital Sunset, Streak, Milestone, Rekomendasi).
+CREATE TABLE IF NOT EXISTS notifications (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT UNSIGNED NULL,
+    title VARCHAR(150) NOT NULL,
+    message VARCHAR(500) NOT NULL,
+    category VARCHAR(50) NOT NULL,
+    trigger_reason VARCHAR(255) NULL,
+    is_read TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_notifications_user_created (user_id, created_at),
+    CONSTRAINT fk_notifications_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+
