@@ -115,7 +115,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     );
   }
 
-  void _saveChanges() {
+  Future<void> _saveChanges() async {
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -130,8 +130,21 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       avatarId: _avatarId,
     );
 
-    ref.read(userProfileProvider.notifier).updateProfile(updated);
-    ref.read(onboardingProvider.notifier).completeStep('edit_profile');
+    try {
+      ref.read(userProfileProvider.notifier).updateProfile(updated);
+      await ref.read(userProfileProvider.notifier).saveProfile();
+      ref.read(onboardingProvider.notifier).completeStep('edit_profile');
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal menyimpan ke database: $e'),
+            backgroundColor: AppTheme.error,
+          ),
+        );
+      }
+      return;
+    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

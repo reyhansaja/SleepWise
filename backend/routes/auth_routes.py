@@ -1,6 +1,7 @@
 """Autentikasi: register (role user), login email+kata sandi, profil, daftar user (admin)."""
 import re
 import secrets
+from datetime import datetime
 
 from google.auth.exceptions import TransportError
 from google.auth.transport.requests import Request as GoogleAuthRequest
@@ -207,12 +208,139 @@ def me():
     return jsonify({"status": "success", "data": public_user(user)})
 
 
-@auth_bp.get("/users")
-def list_users():
+@auth_bp.post("/profile")
+def update_profile():
     user = current_user()
     if user is None:
         return _error("token tidak valid atau kedaluwarsa", 401)
-    if user["role"] != "admin":
-        return _error("khusus admin", 403)
-    rows = db.query_all("SELECT id, full_name, email, role, created_at FROM users ORDER BY id")
-    return jsonify({"status": "success", "count": len(rows), "data": rows})
+    
+    payload = request.get_json(silent=True) or {}
+    
+    # Fields allowed to update
+    full_name = _clean(payload, "full_name", "nama_lengkap")
+    username = _clean(payload, "username")
+    birth_date_raw = _clean(payload, "birth_date")
+    gender = _clean(payload, "gender", "jenis_kelamin")
+    occupation = _clean(payload, "occupation", "pekerjaan")
+    avatar_id = _clean(payload, "avatar_id", "avatar")
+    
+    # Validate required fields
+    if not full_name or len(full_name) < 3:
+        return _error("nama lengkap minimal 3 karakter", 400)
+    
+    # Parse birth date
+    birth_date = None
+    if birth_date_raw:
+        try:
+            birth_date = datetime.strptime(birth_date_raw, "%Y-%m-%d").date()
+        except ValueError:
+            return _error("format tanggal lahir tidak valid (gunakan YYYY-MM-DD)", 400)
+    
+    # Validate gender
+    valid_genders = ["Laki-laki", "Perempuan", "Lainnya"]
+    if gender and gender not in valid_genders:
+        return _error(f"jenis kelamin harus salah satu dari {valid_genders}", 400)
+    
+    # Build update fields
+    updates = []
+    params = []
+    
+    if full_name:
+        updates.append("full_name = %s")
+        params.append(full_name)
+    
+    if username:
+        updates.append("username = %s")
+        params.append(username)
+    
+    if birth_date:
+        updates.append("birth_date = %s")
+        params.append(birth_date)
+    
+    if gender:
+        updates.append("gender = %s")
+        params.append(gender)
+    
+    if occupation:
+        updates.append("occupation = %s")
+        params.append(occupation)
+    
+    if avatar_id:
+        updates.append("avatar_id = %s")
+        params.append(avatar_id)
+    
+    if not updates:
+        return _error("tidak ada data yang diubah", 400)
+    
+    # Add user ID for WHERE clause
+    params.append(user["id"])
+    
+    sql = f"""
+        UPDATE users 
+        SET {", ".join(updates)}
+        WHERE id = %s
+    """
+    
+    success = db.execute(sql, tuple(params)) is not None
+    if not success:
+        return _error("database tidak tersedia", 503)
+    
+    # Fetch updated user data
+    updated = db.query_one(
+        "SELECT id, full_name, email, username, birth_date, gender, occupation, avatar_id, role FROM users WHERE id = %s",
+        (user["id"],)
+    )
+    
+    if updated is None:
+        return _error("data pengguna tidak ditemukan", 404)
+    
+    # Format response
+    profile_data = {
+        "id": updated["id"],
+        "nama_lengkap": updated["full_name"],
+        "email": updated["email"],
+        "username": updated.get("username") or "",
+        "birth_date": updated.get("birth_date"),
+        "gender": updated.get("gender") or "",
+        "occupation": updated.get("occupation") or "",
+        "avatar_id": updated.get("avatar_id") or "default-1",
+        "role": updated["role"]
+    }
+    
+    return jsonify({
+        "status": "success",
+        "message": "profil berhasil diperbarui",
+        "data": profile_data
+    })
+
+
+@auth_bp.get("/profile")
+def get_profile():
+    user = current_user()
+    if user is None:
+        return _error("token tidak valid atau kedaluwarsa", 401)
+    
+    profile = db.query_one(
+        "SELECT id, full_name, email, username, birth_date, gender, occupation, avatar_id, role FROM users WHERE id = %s",
+        (user["id"],)
+    )
+    
+    if profile is None:
+        return _error("profil tidak ditemukan", 404)
+    
+    profile_data = {
+        "id": profile["id"],
+        "nama_lengkap": profile["full_name"],
+        "email": profile["email"],
+        "username": profile.get("username") or "",
+        "birth_date": profile.get("birth_date"),
+        "gender": profile.get("gender") or "",
+        "occupation": profile.get("occupation") or "",
+        "avatar_id": profile.get("avatar_id") or "default-1",
+        "role": profile["role"]
+    }
+    
+    return jsonify({
+        "status": "success",
+        "data": profile_data
+    })

@@ -114,7 +114,7 @@ class _NewUserSetupPageState extends ConsumerState<NewUserSetupPage> {
     );
   }
 
-  void _completeSetup() {
+  Future<void> _completeSetup() async {
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -130,7 +130,24 @@ class _NewUserSetupPageState extends ConsumerState<NewUserSetupPage> {
     );
 
     ref.read(userProfileProvider.notifier).updateProfile(newProfile);
-    ref.read(onboardingProvider.notifier).completeStep('edit_profile');
+    
+    try {
+      // Simpan permanen ke database backend
+      await ref.read(userProfileProvider.notifier).saveProfile();
+      ref.read(onboardingProvider.notifier).completeStep('edit_profile');
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal menyimpan ke database: $e'),
+            backgroundColor: AppTheme.error,
+          ),
+        );
+      }
+      return;
+    }
+
+    if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

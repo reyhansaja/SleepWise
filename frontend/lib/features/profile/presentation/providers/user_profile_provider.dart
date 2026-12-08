@@ -29,5 +29,81 @@ class UserProfileNotifier extends Notifier<UserProfile> {
   void updateProfile(UserProfile newProfile) {
     state = newProfile;
   }
+
+  Future<void> fetchProfile() async {
+    final user = ref.read(authSessionProvider);
+    if (user == null) throw AuthException('Sesi berakhir, silakan login ulang.');
+
+    final api = ref.read(authApiProvider);
+    final profileData = await api.getProfile(user.token);
+
+    // Parse data dari backend
+    final birthDateStr = profileData['birth_date'] as String?;
+    DateTime? birthDate;
+    if (birthDateStr != null && birthDateStr.isNotEmpty) {
+      try {
+        birthDate = DateTime.parse(birthDateStr);
+      } catch (_) {
+        birthDate = DateTime.now().subtract(const Duration(days: 365 * 20));
+      }
+    }
+
+    final fetchedProfile = UserProfile(
+      fullName: profileData['nama_lengkap'] as String? ?? user.namaLengkap,
+      username: profileData['username'] as String? ?? '',
+      email: profileData['email'] as String? ?? user.email,
+      birthDate: birthDate ?? DateTime.now().subtract(const Duration(days: 365 * 20)),
+      gender: profileData['gender'] as String? ?? 'Laki-laki',
+      occupation: profileData['occupation'] as String? ?? 'Mahasiswa',
+      avatarId: profileData['avatar_id'] as String? ?? 'default-1',
+    );
+
+    state = fetchedProfile;
+  }
+
+  Future<void> saveProfile() async {
+    final user = ref.read(authSessionProvider);
+    if (user == null) throw AuthException('Sesi berakhir, silakan login ulang.');
+
+    final api = ref.read(authApiProvider);
+    
+    final birthDateStr = "${state.birthDate.year.toString().padLeft(4, '0')}-"
+        "${state.birthDate.month.toString().padLeft(2, '0')}-"
+        "${state.birthDate.day.toString().padLeft(2, '0')}";
+
+    final updatedData = await api.updateProfile(
+      user.token,
+      fullName: state.fullName,
+      username: state.username,
+      birthDate: birthDateStr,
+      gender: state.gender,
+      occupation: state.occupation,
+      avatarId: state.avatarId,
+    );
+
+    // Rebuild state dari data yang dikembalikan server (source of truth)
+    final updatedProfile = UserProfile(
+      fullName: updatedData['nama_lengkap'] as String? ?? state.fullName,
+      username: updatedData['username'] as String? ?? state.username,
+      email: updatedData['email'] as String? ?? user.email,
+      birthDate: state.birthDate,
+      gender: updatedData['gender'] as String? ?? state.gender,
+      occupation: updatedData['occupation'] as String? ?? state.occupation,
+      avatarId: updatedData['avatar_id'] as String? ?? state.avatarId,
+    );
+    state = updatedProfile;
+
+    // Update local session if needed (e.g., if full name changed)
+    if (updatedData['nama_lengkap'] != null) {
+      final updatedUser = AuthUser(
+        id: user.id,
+        namaLengkap: updatedData['nama_lengkap'] as String,
+        email: user.email,
+        role: user.role,
+        token: user.token,
+      );
+      ref.read(authSessionProvider.notifier).set(updatedUser);
+    }
+  }
 }
 
