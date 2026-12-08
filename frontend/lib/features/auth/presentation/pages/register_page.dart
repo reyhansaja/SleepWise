@@ -210,7 +210,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                             const SleepWiseLogo(size: 18),
                             const SizedBox(width: 6),
                             Text(
-                              'SleepWise ML',
+                              'SleepWise',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: colors.onSurface,
@@ -224,38 +224,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
-
-              // Green Badge
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: badgeAccent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: badgeAccent.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.nightlight_round, size: 14, color: badgeAccent),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Circadian Rhythm Sanctuary',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: badgeAccent,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 30),
 
               // Title
               Text(
