@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:frontend/core/navigation/app_routes.dart';
 import 'package:frontend/core/widgets/sleepwise_logo.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -79,6 +80,42 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
         arguments: true,
       );
     } on AuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _submitGoogle() async {
+    if (kDebugMode) debugPrint('Google signup button tapped.');
+
+    if (!_agreeTerms) {
+      setState(() => _error = 'Setujui Ketentuan Layanan untuk melanjutkan.');
+      return;
+    }
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      final idToken = await ref.read(googleAuthClientProvider).signIn();
+      if (idToken == null) {
+        if (kDebugMode) debugPrint('Google sign-in returned no ID token.');
+        return;
+      }
+
+      final user = await ref.read(authApiProvider).googleLogin(idToken);
+      if (!mounted) return;
+      ref.read(authSessionProvider.notifier).set(user);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Berhasil masuk dengan Google.')),
+      );
+      Navigator.pushNamedAndRemoveUntil(context, '/main', (route) => false);
+    } on AuthException catch (e) {
+      if (kDebugMode) debugPrint('Google sign-in failed: ${e.message}');
       if (!mounted) return;
       setState(() => _error = e.message);
     } finally {
@@ -486,7 +523,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                 width: double.infinity,
                 height: 48,
                 child: OutlinedButton(
-                  onPressed: () {},
+                  onPressed: _loading ? null : _submitGoogle,
                   style: OutlinedButton.styleFrom(
                     backgroundColor: AppAuthColors.containerBg(context),
                     foregroundColor: colors.onSurface,
