@@ -56,6 +56,8 @@ Bila MySQL mati, backend tetap melayani prediksi; field `stored` bernilai `false
 | --- | --- | --- |
 | POST | `/api/auth/register` | daftar akun baru (role selalu `user`) |
 | POST | `/api/auth/login` | login email + kata sandi, dapat token |
+| POST | `/api/auth/forgot-password` | kirim tautan reset kata sandi melalui email |
+| GET/POST | `/api/auth/reset-password` | buka tautan dan simpan kata sandi baru |
 | POST | `/api/auth/google` | daftar/login dengan Google ID token terverifikasi |
 | GET | `/api/auth/me` | profil pemilik token |
 | GET | `/api/auth/users` | daftar akun (khusus role `admin`) |
@@ -114,11 +116,11 @@ dan berlaku `TOKEN_TTL_SECONDS` (default 7 hari).
 ```bash
 curl -X POST http://127.0.0.1:5000/api/auth/register \
   -H "Content-Type: application/json" \
-  -d '{"nama_lengkap":"Budi","email":"budi@mail.com","kata_sandi":"rahasia123"}'
+  -d '{"nama_lengkap":"Budi","email":"budi@mail.com","kata_sandi":"Rahasia123!"}'
 
 curl -X POST http://127.0.0.1:5000/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"budi@mail.com","kata_sandi":"rahasia123"}'
+  -d '{"email":"budi@mail.com","kata_sandi":"Rahasia123!"}'
 ```
 
 Respons login/register (HTTP 201 untuk register):
@@ -158,6 +160,18 @@ ID berubah, perbarui nilai default `GOOGLE_SERVER_CLIENT_ID` di
 Alur interaktif ini tersedia untuk Android/iOS yang sudah dikonfigurasi.
 Backend memerlukan MySQL aktif untuk membuat atau mengambil akun.
 
+### Lupa kata sandi
+
+Reset kata sandi memakai tautan email yang berlaku selama
+`PASSWORD_RESET_TOKEN_TTL_SECONDS` (default 30 menit). Backend mengirim email
+dengan SMTP STARTTLS (umumnya port 587). Atur `MAIL_HOST`, `MAIL_PORT`,
+`MAIL_USERNAME`, `MAIL_PASSWORD`, dan opsional `MAIL_FROM` di `backend/.env`.
+`PUBLIC_BASE_URL` harus menunjuk ke backend yang dapat dibuka pengguna:
+gunakan alamat LAN laptop untuk uji HP dan URL HTTPS backend saat deploy.
+
+Untuk Gmail, gunakan App Password sebagai `MAIL_PASSWORD`, bukan kata sandi akun
+Google. Jangan menaruh kredensial SMTP di Flutter atau membagikannya di chat.
+
 | Field | Aturan |
 | --- | --- |
 | `nama_lengkap` | wajib, minimal 3 karakter (alias: `full_name`, `nama`) |
@@ -171,7 +185,7 @@ Error: `400` validasi (dengan `details`), `409` email sudah terdaftar,
 Register selalu menghasilkan role `user`. Untuk membuat admin:
 
 ```powershell
-.\.venv\Scripts\python.exe -c "from werkzeug.security import generate_password_hash as g; print(g('admin12345'))"
+.\.venv\Scripts\python.exe -c "from werkzeug.security import generate_password_hash as g; print(g('Admin12345!'))"
 # INSERT INTO users (full_name, email, password_hash, role) VALUES ('Admin', 'admin@mail.com', '<hash>', 'admin');
 ```
 

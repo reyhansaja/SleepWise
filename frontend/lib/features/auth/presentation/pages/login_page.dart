@@ -53,6 +53,57 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     }
   }
 
+  Future<void> _forgotPassword() async {
+    var email = _emailCtrl.text.trim();
+    final requestedEmail = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Lupa kata sandi?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Masukkan email untuk menerima tautan reset.'),
+            const SizedBox(height: 12),
+            TextFormField(
+              initialValue: email,
+              onChanged: (value) => email = value,
+              keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: 'Email'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, email.trim()),
+            child: const Text('Kirim tautan'),
+          ),
+        ],
+      ),
+    );
+    if (requestedEmail == null) return;
+
+    try {
+      await ref.read(authApiProvider).requestPasswordReset(requestedEmail);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Jika email terdaftar, tautan reset akan dikirim.'),
+        ),
+      );
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDarkMode = ref.watch(themeModeProvider);
@@ -237,7 +288,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             ],
                           ),
                           GestureDetector(
-                            onTap: () {},
+                            onTap: _forgotPassword,
                             child: const Text(
                               'Lupa Kata Sandi?',
                               style: TextStyle(

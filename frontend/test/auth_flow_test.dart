@@ -113,6 +113,25 @@ void main() {
     expect(find.text('BERANDA'), findsOneWidget);
   });
 
+  testWidgets('lupa kata sandi mengirim email ke backend', (tester) async {
+    _enlargeView(tester);
+    final fake = _fake(202);
+
+    await tester.pumpWidget(_app(fake.api));
+    await tester.tap(find.text('Lupa Kata Sandi?'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).last, 'budi@sleepwise.test');
+    await tester.tap(find.text('Kirim tautan'));
+    await tester.pumpAndSettle();
+
+    expect(fake.sent(), {'email': 'budi@sleepwise.test'});
+    expect(
+      find.text('Jika email terdaftar, tautan reset akan dikirim.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('register mengirim nama lengkap, email, kata sandi', (
     tester,
   ) async {

@@ -39,6 +39,18 @@ class Config:
     TOKEN_TTL_SECONDS = int(os.getenv("TOKEN_TTL_SECONDS", str(7 * 24 * 3600)))
     GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 
+    MAIL_HOST = os.getenv("MAIL_HOST", "").strip()
+    MAIL_PORT = int(os.getenv("MAIL_PORT", "587"))
+    MAIL_USERNAME = os.getenv("MAIL_USERNAME", "").strip()
+    MAIL_PASSWORD = os.getenv("MAIL_PASSWORD", "")
+    MAIL_FROM = os.getenv("MAIL_FROM", "").strip() or os.getenv(
+        "MAIL_USERNAME", ""
+    ).strip()
+    PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
+    PASSWORD_RESET_TOKEN_TTL_SECONDS = int(
+        os.getenv("PASSWORD_RESET_TOKEN_TTL_SECONDS", "1800")
+    )
+
     MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(10 * 1024 * 1024)))
     MAX_UPLOAD_ROWS = int(os.getenv("MAX_UPLOAD_ROWS", "200000"))
     # Bila diisi, endpoint training wajib header X-Training-Token
