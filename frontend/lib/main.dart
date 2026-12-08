@@ -11,6 +11,7 @@ import 'core/theme/theme_provider.dart';
 import 'features/auth/data/auth_service.dart';
 import 'features/notifications/domain/entities/app_notification.dart';
 import 'features/notifications/presentation/providers/notification_provider.dart';
+import 'features/onboarding/presentation/providers/onboarding_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,6 +24,7 @@ Future<void> main() async {
     ProviderScope(
       overrides: [
         initialAuthUserProvider.overrideWithValue(savedUser),
+        sharedPreferencesProvider.overrideWithValue(prefs),
       ],
       child: SleepWiseApp(
         initialRoute: savedUser != null
