@@ -76,6 +76,10 @@ class AuthApi {
     'kata_sandi': kataSandi,
   });
 
+  Future<void> requestPasswordReset(String email) async {
+    await _postJson('/auth/forgot-password', {'email': email});
+  }
+
   Future<Map<String, dynamic>> getProfile(String token) async {
     final http.Response res;
     try {
@@ -151,6 +155,14 @@ class AuthApi {
   }
 
   Future<AuthUser> _post(String path, Map<String, String> body) async {
+    final data = await _postJson(path, body);
+    return AuthUser.fromJson(data['data'] as Map<String, dynamic>);
+  }
+
+  Future<Map<String, dynamic>> _postJson(
+    String path,
+    Map<String, String> body,
+  ) async {
     final http.Response res;
     try {
       res = await _client
@@ -169,7 +181,7 @@ class AuthApi {
         : jsonDecode(res.body) as Map<String, dynamic>;
 
     if (res.statusCode >= 200 && res.statusCode < 300) {
-      return AuthUser.fromJson(data['data'] as Map<String, dynamic>);
+      return data;
     }
     final details = (data['details'] as List?)?.join(', ');
     throw AuthException(

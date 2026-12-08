@@ -1,12 +1,18 @@
 """Autentikasi: register (role user), login email+kata sandi, profil, daftar user (admin)."""
+import hashlib
+import hmac
 import re
 import secrets
+import smtplib
+import ssl
+from email.message import EmailMessage
+from urllib.parse import urlencode, urlsplit
 from datetime import datetime
 
 from google.auth.exceptions import TransportError
 from google.auth.transport.requests import Request as GoogleAuthRequest
 from google.oauth2 import id_token as google_id_token
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, render_template, request
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -17,6 +23,9 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
 _signer = URLSafeTimedSerializer(Config.SECRET_KEY, salt="sleepwise-auth")
+_reset_signer = URLSafeTimedSerializer(
+    Config.SECRET_KEY, salt="sleepwise-password-reset"
+)
 
 
 def _error(message: str, code: int):
@@ -69,6 +78,75 @@ def _clean(payload: dict, *keys):
     return ""
 
 
+def _password_errors(password: str) -> list[str]:
+    errors = []
+    if len(password) < 8:
+        errors.append("kata sandi minimal 8 karakter")
+    if not re.search(r"[A-Z]", password):
+        errors.append("kata sandi harus mengandung minimal 1 huruf besar")
+    if not re.search(r"[0-9]", password):
+        errors.append("kata sandi harus mengandung minimal 1 angka")
+    if not re.search(r"[^A-Za-z0-9\s]", password):
+        errors.append("kata sandi harus mengandung minimal 1 karakter khusus")
+    return errors
+
+
+def _password_fingerprint(password_hash: str) -> str:
+    return hmac.new(
+        Config.SECRET_KEY.encode("utf-8"),
+        password_hash.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def _send_password_reset_email(email: str, reset_url: str) -> None:
+    message = EmailMessage()
+    message["Subject"] = "Atur ulang kata sandi SleepWise"
+    message["From"] = Config.MAIL_FROM
+    message["To"] = email
+    message.set_content(
+        "Kami menerima permintaan untuk mengatur ulang kata sandi SleepWise.\n\n"
+        f"Buka tautan berikut untuk membuat kata sandi baru:\n{reset_url}\n\n"
+        f"Tautan berlaku selama "
+        f"{max(1, (Config.PASSWORD_RESET_TOKEN_TTL_SECONDS + 59) // 60)} menit. "
+        "Jika Anda tidak meminta reset, abaikan email ini."
+    )
+
+    with smtplib.SMTP(Config.MAIL_HOST, Config.MAIL_PORT, timeout=10) as smtp:
+        smtp.ehlo()
+        smtp.starttls(context=ssl.create_default_context())
+        smtp.ehlo()
+        smtp.login(Config.MAIL_USERNAME, Config.MAIL_PASSWORD)
+        smtp.send_message(message)
+
+
+def _reset_user_from_token(token: str):
+    try:
+        claims = _reset_signer.loads(
+            token, max_age=Config.PASSWORD_RESET_TOKEN_TTL_SECONDS
+        )
+    except (BadSignature, SignatureExpired):
+        return None
+
+    if (
+        not isinstance(claims, dict)
+        or type(claims.get("uid")) is not int
+        or not isinstance(claims.get("fingerprint"), str)
+    ):
+        return None
+
+    user = db.query_one(
+        "SELECT id, password_hash FROM users WHERE id = %s", (claims["uid"],)
+    )
+    if user is None:
+        return None
+    if not hmac.compare_digest(
+        _password_fingerprint(user["password_hash"]), claims["fingerprint"]
+    ):
+        return None
+    return user
+
+
 @auth_bp.post("/register")
 def register():
     payload = request.get_json(silent=True) or {}
@@ -81,14 +159,7 @@ def register():
         errors.append("nama lengkap minimal 3 karakter")
     if not _EMAIL_RE.match(email):
         errors.append("format email tidak valid")
-    if len(sandi) < 8:
-        errors.append("kata sandi minimal 8 karakter")
-    if not re.search(r"[A-Z]", sandi):
-        errors.append("kata sandi harus mengandung minimal 1 huruf besar")
-    if not re.search(r"[0-9]", sandi):
-        errors.append("kata sandi harus mengandung minimal 1 angka")
-    if not re.search(r"[^A-Za-z0-9\s]", sandi):
-        errors.append("kata sandi harus mengandung minimal 1 karakter khusus")
+    errors.extend(_password_errors(sandi))
     if errors:
         return jsonify({"status": "error", "error": "validasi gagal", "details": errors}), 400
 
@@ -108,6 +179,119 @@ def register():
         "message": "registrasi berhasil",
         "data": {**public_user(user), "token": make_token(user)},
     }), 201
+
+
+@auth_bp.post("/forgot-password")
+def forgot_password():
+    payload = request.get_json(silent=True) or {}
+    email = _clean(payload, "email").lower()
+    if not _EMAIL_RE.match(email):
+        return _error("format email tidak valid", 400)
+
+    mail_settings = (
+        Config.MAIL_HOST,
+        Config.MAIL_USERNAME,
+        Config.MAIL_PASSWORD,
+        Config.MAIL_FROM,
+        Config.PUBLIC_BASE_URL,
+    )
+    public_url = urlsplit(Config.PUBLIC_BASE_URL)
+    if (
+        not all(mail_settings)
+        or public_url.scheme not in {"http", "https"}
+        or not public_url.netloc
+    ):
+        return _error("Layanan reset kata sandi belum dikonfigurasi.", 503)
+    if not db.available():
+        return _error("database tidak tersedia", 503)
+
+    user = db.query_one(
+        "SELECT id, password_hash FROM users WHERE email = %s", (email,)
+    )
+    if user is None:
+        if not db.available():
+            return _error("database tidak tersedia", 503)
+        return jsonify({
+            "status": "success",
+            "message": "Jika email terdaftar, tautan reset akan dikirim.",
+        }), 202
+
+    token = _reset_signer.dumps({
+        "uid": user["id"],
+        "fingerprint": _password_fingerprint(user["password_hash"]),
+    })
+    reset_url = (
+        f"{Config.PUBLIC_BASE_URL}/api/auth/reset-password?"
+        f"{urlencode({'token': token})}"
+    )
+    try:
+        _send_password_reset_email(email, reset_url)
+    except (OSError, smtplib.SMTPException) as exc:
+        current_app.logger.error(
+            "Password reset email delivery failed: %s", type(exc).__name__
+        )
+        return _error("Email reset tidak dapat dikirim saat ini. Coba lagi nanti.", 503)
+
+    return jsonify({
+        "status": "success",
+        "message": "Jika email terdaftar, tautan reset akan dikirim.",
+    }), 202
+
+
+@auth_bp.route("/reset-password", methods=["GET", "POST"])
+def reset_password():
+    if not db.available():
+        return render_template(
+            "reset_password.html",
+            valid=False,
+            error="Layanan reset kata sandi sedang tidak tersedia.",
+        ), 503
+
+    token = request.args.get("token", "") if request.method == "GET" else request.form.get("token", "")
+    user = _reset_user_from_token(token) if token else None
+    if user is None:
+        return render_template(
+            "reset_password.html",
+            valid=False,
+            error="Tautan tidak valid atau sudah kedaluwarsa. Minta tautan reset baru.",
+        ), 400
+
+    expires_minutes = max(
+        1, (Config.PASSWORD_RESET_TOKEN_TTL_SECONDS + 59) // 60
+    )
+    if request.method == "GET":
+        return render_template(
+            "reset_password.html",
+            valid=True,
+            token=token,
+            expires_minutes=expires_minutes,
+        )
+
+    password = request.form.get("password", "")
+    confirm_password = request.form.get("confirm_password", "")
+    errors = _password_errors(password)
+    if password != confirm_password:
+        errors.append("konfirmasi kata sandi tidak sama")
+    if errors:
+        return render_template(
+            "reset_password.html",
+            valid=True,
+            token=token,
+            expires_minutes=expires_minutes,
+            errors=errors,
+        ), 400
+
+    if db.execute(
+        "UPDATE users SET password_hash = %s WHERE id = %s",
+        (generate_password_hash(password), user["id"]),
+    ) is None:
+        return render_template(
+            "reset_password.html",
+            valid=False,
+            error="Database tidak tersedia. Coba lagi nanti.",
+        ), 503
+
+    return render_template("reset_password.html", success=True)
 
 
 @auth_bp.post("/google")

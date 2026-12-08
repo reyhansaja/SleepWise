@@ -6,6 +6,8 @@ import sys
 import unittest
 import uuid
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+from unittest.mock import patch
 
 BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND))
@@ -117,6 +119,75 @@ class AuthApiTest(unittest.TestCase):
         response = self.client.get("/api/auth/users", headers={"Authorization": f"Bearer {token}"})
         self.assertEqual(response.status_code, 200)
         self.assertIn(self.email, {row["email"] for row in response.get_json()["data"]})
+
+    @patch("routes.auth_routes._send_password_reset_email")
+    def test_7_password_reset_link_is_one_time(self, send_email):
+        if db.query_one("SELECT id FROM users WHERE email = %s", (self.email,)) is None:
+            db.execute(
+                "INSERT INTO users (full_name, email, password_hash, role) "
+                "VALUES (%s, %s, %s, 'user')",
+                ("Budi Uji", self.email, generate_password_hash(self.sandi)),
+            )
+
+        with patch.multiple(
+            "routes.auth_routes.Config",
+            MAIL_HOST="smtp.test",
+            MAIL_PORT=587,
+            MAIL_USERNAME="smtp-user",
+            MAIL_PASSWORD="smtp-password",
+            MAIL_FROM="SleepWise <reset@example.com>",
+            PUBLIC_BASE_URL="https://sleepwise.example",
+            PASSWORD_RESET_TOKEN_TTL_SECONDS=1800,
+        ):
+            response = self.client.post(
+                "/api/auth/forgot-password", json={"email": self.email}
+            )
+            self.assertEqual(response.status_code, 202, response.get_json())
+            self.assertIn("jika email terdaftar", response.get_json()["message"].lower())
+
+            sent_email, reset_url = send_email.call_args.args
+            self.assertEqual(sent_email, self.email)
+            token = parse_qs(urlsplit(reset_url).query)["token"][0]
+
+            self.assertEqual(
+                self.client.get("/api/auth/reset-password", query_string={"token": token}).status_code,
+                200,
+            )
+            weak_reset = self.client.post(
+                "/api/auth/reset-password",
+                data={
+                    "token": token,
+                    "password": "weakpassword",
+                    "confirm_password": "weakpassword",
+                },
+            )
+            self.assertEqual(weak_reset.status_code, 400)
+
+            reset = self.client.post(
+                "/api/auth/reset-password",
+                data={
+                    "token": token,
+                    "password": "Baru12345!",
+                    "confirm_password": "Baru12345!",
+                },
+            )
+            self.assertEqual(reset.status_code, 200)
+            self.assertIn("berhasil diperbarui", reset.get_data(as_text=True))
+
+            replay = self.client.post(
+                "/api/auth/reset-password",
+                data={
+                    "token": token,
+                    "password": "Baru12345!",
+                    "confirm_password": "Baru12345!",
+                },
+            )
+            self.assertEqual(replay.status_code, 400)
+            login = self.client.post(
+                "/api/auth/login",
+                json={"email": self.email, "kata_sandi": "Baru12345!"},
+            )
+            self.assertEqual(login.status_code, 200)
 
 
 if __name__ == "__main__":
