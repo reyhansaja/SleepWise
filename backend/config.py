@@ -27,7 +27,7 @@ class Config:
     MYSQL_PORT = int(os.getenv("MYSQL_PORT", "3306"))
     MYSQL_DATABASE = os.getenv("MYSQL_DATABASE", "sleepwise")
     MYSQL_USER = os.getenv("MYSQL_USER", "root")
-    MYSQL_PASSWORD = os.getenv("MYSQL_PASSWORD", "")
+    MYSQL_PASSWORD = os.getenv("MYSQL_PASSWORD", "02122005")
 
     # Artefak ML: pipeline terpilih hasil 04_model_selection.py
     MODEL_DIR = _path("MODEL_DIR", PROJECT_DIR / "ml" / "models")

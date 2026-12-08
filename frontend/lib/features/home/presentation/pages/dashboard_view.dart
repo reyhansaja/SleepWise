@@ -8,6 +8,8 @@ import '../../../notifications/domain/entities/app_notification.dart';
 import '../../../notifications/presentation/providers/notification_provider.dart';
 import '../../../history/domain/entities/sleep_record.dart';
 import '../../../history/presentation/pages/history_page.dart';
+import '../../../onboarding/presentation/providers/onboarding_provider.dart';
+import '../../../onboarding/presentation/widgets/onboarding_checklist_card.dart';
 import '../../../profile/presentation/providers/user_profile_provider.dart';
 import '../../../profile/presentation/widgets/profile_avatar.dart';
 import '../../../statistics/domain/entities/sleep_stats.dart';
@@ -152,6 +154,11 @@ class _DashboardContent extends ConsumerWidget {
         const SizedBox(height: 16),
         const _ActiveNotificationBanner(),
         const SizedBox(height: 16),
+        if (!ref.watch(onboardingProvider).isDismissed &&
+            !ref.watch(onboardingProvider).isAllCompleted) ...[
+          OnboardingChecklistCard(onTabSelected: onTabSelected),
+          const SizedBox(height: 16),
+        ],
         const _SleepSummaryCard(),
         const SizedBox(height: 28),
         _PredictionBanner(

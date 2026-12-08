@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:frontend/core/navigation/app_routes.dart';
 import 'package:frontend/core/widgets/sleepwise_logo.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/theme/theme_provider.dart';
 import 'package:frontend/features/auth/data/auth_service.dart';
+import 'package:frontend/features/onboarding/presentation/providers/onboarding_provider.dart';
 
 class RegisterPage extends ConsumerStatefulWidget {
   const RegisterPage({super.key});
@@ -66,10 +69,16 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       final user = await ref.read(authApiProvider).register(nama, email, sandi);
       if (!mounted) return;
       ref.read(authSessionProvider.notifier).set(user);
+      ref.read(onboardingProvider.notifier).resetGuide();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Registrasi berhasil. Selamat datang!')),
       );
-      Navigator.pushNamedAndRemoveUntil(context, '/main', (route) => false);
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRoutes.onboarding,
+        (route) => false,
+        arguments: true,
+      );
     } on AuthException catch (e) {
       if (!mounted) return;
       setState(() => _error = e.message);
@@ -79,6 +88,8 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   }
 
   Future<void> _submitGoogle() async {
+    if (kDebugMode) debugPrint('Google signup button tapped.');
+
     if (!_agreeTerms) {
       setState(() => _error = 'Setujui Ketentuan Layanan untuk melanjutkan.');
       return;
@@ -91,7 +102,10 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
 
     try {
       final idToken = await ref.read(googleAuthClientProvider).signIn();
-      if (idToken == null) return;
+      if (idToken == null) {
+        if (kDebugMode) debugPrint('Google sign-in returned no ID token.');
+        return;
+      }
 
       final user = await ref.read(authApiProvider).googleLogin(idToken);
       if (!mounted) return;
@@ -101,6 +115,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       );
       Navigator.pushNamedAndRemoveUntil(context, '/main', (route) => false);
     } on AuthException catch (e) {
+      if (kDebugMode) debugPrint('Google sign-in failed: ${e.message}');
       if (!mounted) return;
       setState(() => _error = e.message);
     } finally {

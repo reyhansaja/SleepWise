@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,20 +31,20 @@ class AuthUser {
   final String token;
 
   factory AuthUser.fromJson(Map<String, dynamic> json) => AuthUser(
-        id: (json['id'] as num).toInt(),
-        namaLengkap: json['nama_lengkap'] as String? ?? '',
-        email: json['email'] as String? ?? '',
-        role: json['role'] as String? ?? 'user',
-        token: json['token'] as String? ?? '',
-      );
+    id: (json['id'] as num).toInt(),
+    namaLengkap: json['nama_lengkap'] as String? ?? '',
+    email: json['email'] as String? ?? '',
+    role: json['role'] as String? ?? 'user',
+    token: json['token'] as String? ?? '',
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'nama_lengkap': namaLengkap,
-        'email': email,
-        'role': role,
-        'token': token,
-      };
+    'id': id,
+    'nama_lengkap': namaLengkap,
+    'email': email,
+    'role': role,
+    'token': token,
+  };
 }
 
 class AuthException implements Exception {
@@ -61,12 +63,15 @@ class AuthApi {
   Future<AuthUser> login(String email, String kataSandi) =>
       _post('/auth/login', {'email': email, 'kata_sandi': kataSandi});
 
-  Future<AuthUser> register(String namaLengkap, String email, String kataSandi) =>
-      _post('/auth/register', {
-        'nama_lengkap': namaLengkap,
-        'email': email,
-        'kata_sandi': kataSandi,
-      });
+  Future<AuthUser> register(
+    String namaLengkap,
+    String email,
+    String kataSandi,
+  ) => _post('/auth/register', {
+    'nama_lengkap': namaLengkap,
+    'email': email,
+    'kata_sandi': kataSandi,
+  });
 
   Future<AuthUser> googleLogin(String idToken) =>
       _post('/auth/google', {'id_token': idToken});
@@ -93,7 +98,9 @@ class AuthApi {
       return AuthUser.fromJson(data['data'] as Map<String, dynamic>);
     }
     final details = (data['details'] as List?)?.join(', ');
-    throw AuthException(details ?? (data['error'] as String?) ?? 'Permintaan gagal.');
+    throw AuthException(
+      details ?? (data['error'] as String?) ?? 'Permintaan gagal.',
+    );
   }
 }
 
@@ -140,8 +147,25 @@ class PlatformGoogleAuthClient implements GoogleAuthClient {
       }
       return idToken;
     } on GoogleSignInException catch (e) {
-      if (e.code == GoogleSignInExceptionCode.canceled) return null;
+      if (e.code == GoogleSignInExceptionCode.canceled) {
+        if (kDebugMode) {
+          debugPrint(
+            'Google Sign-In was canceled. On Android this can also indicate an OAuth package, SHA-1, or client ID configuration issue.',
+          );
+        }
+        throw AuthException(
+          'Login Google dibatalkan. Jika layar Google tidak terbuka, periksa konfigurasi OAuth Android: package name, SHA-1, dan Web Client ID.',
+        );
+      }
       throw AuthException(e.description ?? 'Google sign-in gagal.');
+    } on PlatformException catch (e) {
+      throw AuthException(
+        'Google Sign-In gagal (${e.code}): ${e.message ?? 'periksa package name, SHA-1, dan Web Client ID.'}',
+      );
+    } on MissingPluginException {
+      throw AuthException(
+        'Plugin Google Sign-In tidak tersedia. Jalankan flutter pub get lalu build ulang aplikasi.',
+      );
     }
   }
 }
@@ -158,7 +182,9 @@ const _sessionKey = 'sleepwise_auth_session';
 final initialAuthUserProvider = Provider<AuthUser?>((ref) => null);
 
 /// Sesi login. Null = belum login.
-final authSessionProvider = NotifierProvider<AuthSession, AuthUser?>(AuthSession.new);
+final authSessionProvider = NotifierProvider<AuthSession, AuthUser?>(
+  AuthSession.new,
+);
 
 class AuthSession extends Notifier<AuthUser?> {
   @override

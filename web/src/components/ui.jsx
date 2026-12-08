@@ -39,6 +39,8 @@ export function Button({ children, variant = "primary", className = "", ...props
   const styles = {
     primary:
       "bg-emerald-500 text-slate-950 hover:bg-emerald-400 disabled:bg-emerald-500/40 disabled:text-slate-900/60",
+    danger:
+      "bg-rose-500 text-white hover:bg-rose-400 disabled:bg-rose-500/40 disabled:text-white/60",
     ghost: "border border-white/15 text-slate-200 hover:bg-white/5 disabled:opacity-40",
     subtle: "bg-white/10 text-white hover:bg-white/15 disabled:opacity-40",
   };
