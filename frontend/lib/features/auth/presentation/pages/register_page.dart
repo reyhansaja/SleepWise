@@ -75,9 +75,8 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       );
       Navigator.pushNamedAndRemoveUntil(
         context,
-        AppRoutes.onboarding,
+        AppRoutes.newUserSetup,
         (route) => false,
-        arguments: true,
       );
     } on AuthException catch (e) {
       if (!mounted) return;
