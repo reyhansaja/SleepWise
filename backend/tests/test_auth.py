@@ -24,7 +24,7 @@ class AuthApiTest(unittest.TestCase):
             raise unittest.SkipTest("MySQL tidak aktif")
         cls.email = f"uji-{uuid.uuid4().hex[:8]}@sleepwise.test"
         cls.admin_email = f"admin-{uuid.uuid4().hex[:8]}@sleepwise.test"
-        cls.sandi = "rahasia123"
+        cls.sandi = "Rahasia123!"
 
     @classmethod
     def tearDownClass(cls):
@@ -45,8 +45,37 @@ class AuthApiTest(unittest.TestCase):
         self.assertEqual(login.get_json()["data"]["role"], "user")
 
     def test_2_register_validation(self):
-        body = self.client.post("/api/auth/register", json={"nama_lengkap": "Al"}).get_json()
-        self.assertEqual(len(body["details"]), 3)
+        body = self.client.post(
+            "/api/auth/register", json={"nama_lengkap": "Al"}
+        ).get_json()
+        self.assertIn("nama lengkap minimal 3 karakter", body["details"])
+        self.assertIn("format email tidak valid", body["details"])
+        self.assertIn("kata sandi minimal 8 karakter", body["details"])
+        self.assertIn(
+            "kata sandi harus mengandung minimal 1 huruf besar", body["details"]
+        )
+        self.assertIn("kata sandi harus mengandung minimal 1 angka", body["details"])
+        self.assertIn(
+            "kata sandi harus mengandung minimal 1 karakter khusus", body["details"]
+        )
+
+    def test_weak_password_rejected(self):
+        response = self.client.post(
+            "/api/auth/register",
+            json={
+                "nama_lengkap": "Budi Uji",
+                "email": f"weak-{uuid.uuid4().hex[:8]}@sleepwise.test",
+                "kata_sandi": "lowercase123",
+            },
+        )
+        self.assertEqual(response.status_code, 400)
+        details = response.get_json()["details"]
+        self.assertIn(
+            "kata sandi harus mengandung minimal 1 huruf besar", details
+        )
+        self.assertIn(
+            "kata sandi harus mengandung minimal 1 karakter khusus", details
+        )
 
     def test_3_duplicate_email_rejected(self):
         payload = {"nama_lengkap": "Budi Uji", "email": self.email, "kata_sandi": self.sandi}
