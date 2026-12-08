@@ -78,12 +78,8 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
               padding: const EdgeInsets.symmetric(horizontal: 16),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
-                  const SizedBox(height: 8),
-                  _buildInfoBanner(),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 12),
                   _buildTitleSection(),
-                  const SizedBox(height: 20),
-                  _buildModelChips(),
                   const SizedBox(height: 20),
                   DurasiTidurWidget(
                     value: _durasiTidur,
@@ -194,35 +190,6 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
     );
   }
 
-  // ── Info Banner ──
-  Widget _buildInfoBanner() {
-    final colors = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppTheme.primary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-        border: Border.all(color: colors.primary.withValues(alpha: 0.2)),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.auto_awesome, color: AppTheme.accentOrange, size: 16),
-          const SizedBox(width: 6),
-          Text(
-            'Didukung Random Forest & Decision Tree',
-            style: TextStyle(
-              color: colors.onSurfaceVariant,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   // ── Title Section ──
   Widget _buildTitleSection() {
     final colors = Theme.of(context).colorScheme;
@@ -246,7 +213,7 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
         ),
         const SizedBox(height: 8),
         Text(
-          'Masukkan metrik harian untuk kalkukasi biomarker istirahat & pemulihan saraf Anda malam ini.',
+          'Masukkan metrik harian untuk kalkulasi biomarker istirahat & pemulihan saraf Anda malam ini.',
           style: TextStyle(
             color: colors.onSurfaceVariant,
             fontSize: 13,
@@ -254,74 +221,6 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
           ),
         ),
       ],
-    );
-  }
-
-  // ── Model Chips ──
-  Widget _buildModelChips() {
-    return Row(
-      children: [
-        Expanded(
-          child: _buildChip(
-            icon: Icons.account_tree_rounded,
-            label: 'Random Forest',
-            sublabel: 'Ensemble > 92% Akurasi',
-            color: AppTheme.accent,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _buildChip(
-            icon: Icons.schema_rounded,
-            label: 'Decision Tree',
-            sublabel: 'Visual Jalur Transparansi',
-            color: AppTheme.accentBlue,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildChip({
-    required IconData icon,
-    required String label,
-    required String sublabel,
-    required Color color,
-  }) {
-    final colors = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 18),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  sublabel,
-                  style: TextStyle(color: colors.onSurfaceVariant, fontSize: 9),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -366,7 +265,7 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
           ),
           const SizedBox(height: 4),
           Text(
-            'Model akan memetakan risiko sleep fragmentation.',
+            'Sistem akan memetakan risiko gangguan kualitas tidur Anda.',
             style: TextStyle(
               color: colors.onSurfaceVariant,
               fontSize: 12,
@@ -431,7 +330,7 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
                             _loading
                                 ? 'Menghitung...'
                                 : 'Prediksi Kualitas Tidur Sekarang',
-                            style: TextStyle(
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
@@ -441,7 +340,7 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '⚡ Dihitung model ML di server • Hasil tersimpan untuk riwayat',
+                        '⚡ Dihitung otomatis di server • Hasil tersimpan untuk riwayat',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.7),
                           fontSize: 10,
@@ -547,8 +446,8 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
           const SizedBox(height: 4),
           Text(
             result.guardrailApplied
-                ? 'Model memprediksi: ${result.modelLabel} — diturunkan ke "Perlu perhatian" oleh aturan klinis'
-                : 'Model: ${result.modelName} • probabilitas predict_proba',
+                ? 'Hasil disesuaikan ke "Perlu perhatian" berdasarkan aturan klinis'
+                : 'Tingkat keyakinan analisis • ${result.confidencePercent}%',
             style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11),
           ),
           const SizedBox(height: 12),
