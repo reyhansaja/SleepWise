@@ -22,6 +22,7 @@ Widget _app(AuthApi api, {GoogleAuthClient? googleAuthClient}) => ProviderScope(
     routes: {
       '/login': (_) => const LoginPage(),
       '/register': (_) => const RegisterPage(),
+      '/onboarding': (_) => const Scaffold(body: Text('BERANDA')),
       '/main': (_) => const Scaffold(body: Text('BERANDA')),
     },
   ),
@@ -124,18 +125,49 @@ void main() {
 
     await tester.enterText(find.byType(TextField).at(0), 'Nama Uji UI');
     await tester.enterText(find.byType(TextField).at(1), 'baru@sleepwise.test');
-    await tester.enterText(find.byType(TextField).at(2), 'rahasia123');
-    await tester.enterText(find.byType(TextField).at(3), 'rahasia123');
+    await tester.enterText(find.byType(TextField).at(2), 'Rahasia123!');
+    await tester.enterText(find.byType(TextField).at(3), 'Rahasia123!');
     await tester.tap(find.text('Daftar Akun SleepWise'));
     await tester.pumpAndSettle();
 
     expect(fake.sent(), {
       'nama_lengkap': 'Nama Uji UI',
       'email': 'baru@sleepwise.test',
-      'kata_sandi': 'rahasia123',
+      'kata_sandi': 'Rahasia123!',
     });
     expect(find.text('BERANDA'), findsOneWidget);
   });
+
+  testWidgets(
+    'register menolak kata sandi tanpa huruf besar dan karakter khusus',
+    (tester) async {
+      _enlargeView(tester);
+      final fake = _fake(201);
+
+      await tester.pumpWidget(_app(fake.api));
+      await tester.tap(find.text('Daftar Sekarang'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField).at(0), 'Nama Uji UI');
+      await tester.enterText(
+        find.byType(TextField).at(1),
+        'lemah@sleepwise.test',
+      );
+      await tester.enterText(find.byType(TextField).at(2), 'lowercase123');
+      await tester.enterText(find.byType(TextField).at(3), 'lowercase123');
+      await tester.tap(find.text('Daftar Akun SleepWise'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Kata sandi minimal 8 karakter, harus mengandung huruf besar, angka, dan karakter khusus.',
+        ),
+        findsOneWidget,
+      );
+      expect(fake.sent(), isNull);
+      expect(find.text('BERANDA'), findsNothing);
+    },
+  );
 
   testWidgets('Google sign-in mengirim ID token lalu membuka beranda', (
     tester,

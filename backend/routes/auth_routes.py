@@ -83,6 +83,12 @@ def register():
         errors.append("format email tidak valid")
     if len(sandi) < 8:
         errors.append("kata sandi minimal 8 karakter")
+    if not re.search(r"[A-Z]", sandi):
+        errors.append("kata sandi harus mengandung minimal 1 huruf besar")
+    if not re.search(r"[0-9]", sandi):
+        errors.append("kata sandi harus mengandung minimal 1 angka")
+    if not re.search(r"[^A-Za-z0-9\s]", sandi):
+        errors.append("kata sandi harus mengandung minimal 1 karakter khusus")
     if errors:
         return jsonify({"status": "error", "error": "validasi gagal", "details": errors}), 400
 
