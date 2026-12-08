@@ -63,6 +63,9 @@ class AuthApi {
   Future<AuthUser> login(String email, String kataSandi) =>
       _post('/auth/login', {'email': email, 'kata_sandi': kataSandi});
 
+  Future<AuthUser> googleLogin(String idToken) =>
+      _post('/auth/google', {'id_token': idToken});
+
   Future<AuthUser> register(
     String namaLengkap,
     String email,
@@ -77,8 +80,79 @@ class AuthApi {
     await _postJson('/auth/forgot-password', {'email': email});
   }
 
-  Future<AuthUser> googleLogin(String idToken) =>
-      _post('/auth/google', {'id_token': idToken});
+  Future<Map<String, dynamic>> getProfile(String token) async {
+    final http.Response res;
+    try {
+      res = await _client
+          .get(
+            Uri.parse('$apiBase/auth/profile'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+    } catch (e) {
+      throw AuthException('Tidak bisa menghubungi server ($apiBase).\n$e');
+    }
+
+    final data = res.body.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(res.body) as Map<String, dynamic>;
+
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return data['data'] as Map<String, dynamic>;
+    }
+    final details = (data['details'] as List?)?.join(', ');
+    throw AuthException(
+      details ?? (data['error'] as String?) ?? 'Gagal memuat profil.',
+    );
+  }
+
+  Future<Map<String, dynamic>> updateProfile(
+    String token, {
+    required String fullName,
+    required String username,
+    required String birthDate,
+    required String gender,
+    required String occupation,
+    required String avatarId,
+  }) async {
+    final http.Response res;
+    try {
+      res = await _client
+          .post(
+            Uri.parse('$apiBase/auth/profile'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({
+              'full_name': fullName,
+              'username': username,
+              'birth_date': birthDate,
+              'gender': gender,
+              'occupation': occupation,
+              'avatar_id': avatarId,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+    } catch (e) {
+      throw AuthException('Tidak bisa menghubungi server ($apiBase).\n$e');
+    }
+
+    final data = res.body.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(res.body) as Map<String, dynamic>;
+
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return data['data'] as Map<String, dynamic>;
+    }
+    final details = (data['details'] as List?)?.join(', ');
+    throw AuthException(
+      details ?? (data['error'] as String?) ?? 'Gagal memperbarui profil.',
+    );
+  }
 
   Future<AuthUser> _post(String path, Map<String, String> body) async {
     final data = await _postJson(path, body);

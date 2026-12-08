@@ -653,79 +653,79 @@ class _PredictionBanner extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF8588FF), Color(0xFF494DB9)],
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          gradient: const LinearGradient(
+            colors: [Color(0xFF8588FF), Color(0xFF494DB9)],
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x403D43B5),
+              blurRadius: 18,
+              offset: Offset(0, 8),
+            ),
+          ],
         ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x403D43B5),
-            blurRadius: 18,
-            offset: Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: const BoxDecoration(
-              color: Color(0x33777BF0),
-              shape: BoxShape.circle,
+        child: Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: const BoxDecoration(
+                color: Color(0x33777BF0),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.auto_awesome,
+                color: Color(0xFF171E67),
+                size: 25,
+              ),
             ),
-            child: const Icon(
-              Icons.auto_awesome,
-              color: Color(0xFF171E67),
-              size: 25,
-            ),
-          ),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Prediksi Hari Ini',
-                  style: TextStyle(
-                    color: Color(0xFF171E67),
-                    fontSize: 18,
-                    height: 1.1,
-                    fontWeight: FontWeight.w800,
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Prediksi Hari Ini',
+                    style: TextStyle(
+                      color: Color(0xFF171E67),
+                      fontSize: 18,
+                      height: 1.1,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                ),
-                SizedBox(height: 3),
-                Text(
-                  'Isi 7 parameter untuk estimasi instan ML',
-                  style: TextStyle(
-                    color: Color(0xFF292F7F),
-                    fontSize: 11,
-                    height: 1.25,
+                  SizedBox(height: 3),
+                  Text(
+                    'Isi 7 parameter untuk estimasi instan ML',
+                    style: TextStyle(
+                      color: Color(0xFF292F7F),
+                      fontSize: 11,
+                      height: 1.25,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 6),
-          Container(
-            width: 36,
-            height: 36,
-            decoration: const BoxDecoration(
-              color: Color(0x33777BF0),
-              shape: BoxShape.circle,
+            const SizedBox(width: 6),
+            Container(
+              width: 36,
+              height: 36,
+              decoration: const BoxDecoration(
+                color: Color(0x33777BF0),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.arrow_forward_rounded,
+                color: Color(0xFF252B80),
+                size: 20,
+              ),
             ),
-            child: const Icon(
-              Icons.arrow_forward_rounded,
-              color: Color(0xFF252B80),
-              size: 20,
-            ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }
@@ -822,14 +822,9 @@ class _StatisticsSection extends StatelessWidget {
             Expanded(
               child: Column(
                 children: [
-                  _StatCard(
-                    title: 'Total Prediksi',
-                    icon: Icons.psychology_alt_rounded,
-                    iconColor: _mint,
-                    value: '${stats.total}',
-                    unit: 'Sesi',
-                    footer: hasData ? 'Model: ${stats.dominantModel}' : 'Belum ada sesi',
-                    footerColor: colors.onSurfaceVariant,
+                  _TotalPredictionCard(
+                    total: stats.total,
+                    hasData: hasData,
                   ),
                   const SizedBox(height: 12),
                   _DistributionCard(stats: stats),
@@ -839,6 +834,147 @@ class _StatisticsSection extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+// Kartu khusus Total Prediksi dengan gradasi halus, border aksen, dan badge status.
+class _TotalPredictionCard extends StatelessWidget {
+  const _TotalPredictionCard({
+    required this.total,
+    required this.hasData,
+  });
+
+  final int total;
+  final bool hasData;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDarkMode = colors.brightness == Brightness.dark;
+
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 118),
+      padding: const EdgeInsets.fromLTRB(15, 14, 14, 14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: LinearGradient(
+          colors: isDarkMode
+              ? const [Color(0xFF1B2B3A), Color(0xFF172136)]
+              : [const Color(0xFFF0FDF9), colors.surface],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        border: Border.all(
+          color: _mint.withValues(alpha: isDarkMode ? 0.28 : 0.35),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: _mint.withValues(alpha: isDarkMode ? 0.06 : 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Total Prediksi',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: _mint.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.insights_rounded,
+                  color: _mint,
+                  size: 17,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '$total',
+                style: TextStyle(
+                  color: colors.onSurface,
+                  fontSize: 30,
+                  height: 1,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(width: 5),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 3),
+                child: Text(
+                  'Sesi',
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: hasData
+                  ? _mint.withValues(alpha: 0.15)
+                  : colors.surfaceContainerHighest.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  hasData
+                      ? Icons.check_circle_rounded
+                      : Icons.hourglass_empty_rounded,
+                  size: 12,
+                  color: hasData ? _mint : colors.onSurfaceVariant,
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    hasData ? 'Evaluasi tercatat' : 'Belum ada sesi',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: hasData ? _mint : colors.onSurfaceVariant,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -871,11 +1007,15 @@ class _StatCard extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 110),
-      padding: const EdgeInsets.fromLTRB(15, 14, 12, 13),
+      constraints: const BoxConstraints(minHeight: 118),
+      padding: const EdgeInsets.fromLTRB(15, 14, 14, 14),
       decoration: BoxDecoration(
         color: _surfaceColor(context),
         borderRadius: BorderRadius.circular(28),
+        border: Border.all(
+          color: colors.outline.withValues(alpha: 0.16),
+          width: 1,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -889,14 +1029,23 @@ class _StatCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: colors.onSurfaceVariant,
-                    fontSize: 11,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
-              Icon(icon, color: iconColor, size: 18),
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(icon, color: iconColor, size: 16),
+              ),
             ],
           ),
-          const SizedBox(height: 9),
+          const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -922,12 +1071,12 @@ class _StatCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 7),
+          const SizedBox(height: 9),
           if (footerIsTag)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: _mint.withValues(alpha: 0.15),
+                color: footerColor.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
@@ -946,7 +1095,7 @@ class _StatCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: footerColor,
-                fontSize: 10,
+                fontSize: 10.5,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -972,11 +1121,15 @@ class _DistributionCard extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 110),
-      padding: const EdgeInsets.fromLTRB(15, 14, 12, 12),
+      constraints: const BoxConstraints(minHeight: 118),
+      padding: const EdgeInsets.fromLTRB(15, 14, 14, 14),
       decoration: BoxDecoration(
         color: _surfaceColor(context),
         borderRadius: BorderRadius.circular(28),
+        border: Border.all(
+          color: colors.outline.withValues(alpha: 0.16),
+          width: 1,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -988,18 +1141,27 @@ class _DistributionCard extends StatelessWidget {
                   'Distribusi',
                   style: TextStyle(
                     color: colors.onSurfaceVariant,
-                    fontSize: 11,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
-              Icon(
-                Icons.donut_large_rounded,
-                color: colors.onSurface,
-                size: 18,
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: colors.onSurface.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(
+                  Icons.donut_large_rounded,
+                  color: colors.onSurface,
+                  size: 16,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: hasData
@@ -1031,12 +1193,12 @@ class _DistributionCard extends StatelessWidget {
                     child: ColoredBox(color: colors.surfaceContainerHighest),
                   ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Text.rich(
             TextSpan(
               style: TextStyle(
                 color: colors.onSurfaceVariant,
-                fontSize: 9,
+                fontSize: 9.5,
                 fontWeight: FontWeight.w600,
               ),
               children: [
@@ -1101,7 +1263,7 @@ class _RoutineCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                const Text(
                   'MOMEN RELAKSASI',
                   style: TextStyle(
                     color: _orange,
@@ -1110,7 +1272,7 @@ class _RoutineCard extends StatelessWidget {
                     letterSpacing: 0.5,
                   ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
                   'Rutinitas Jelang Tidur',
                   maxLines: 1,
@@ -1122,7 +1284,7 @@ class _RoutineCard extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
                   'Nyalakan pencahayaan hangat 45 menit sebelum terlelap untuk...',
                   maxLines: 2,
@@ -1179,7 +1341,7 @@ class _DailyTipCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(
+                    const Text(
                       'Tips Hari Ini',
                       style: TextStyle(
                         color: _orange,
@@ -1187,7 +1349,7 @@ class _DailyTipCard extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    SizedBox(width: 7),
+                    const SizedBox(width: 7),
                     Text(
                       '• Rekomendasi ML',
                       style: TextStyle(
@@ -1197,7 +1359,7 @@ class _DailyTipCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                SizedBox(height: 6),
+                const SizedBox(height: 6),
                 Text(
                   'Hindari kafein setelah pukul 15.00 WIB untuk menjaga fase Deep Sleep optimal malam nanti.',
                   style: TextStyle(

@@ -7,6 +7,7 @@ import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/theme/theme_provider.dart';
 import 'package:frontend/features/auth/data/auth_service.dart';
 import 'package:frontend/features/onboarding/presentation/providers/onboarding_provider.dart';
+import 'package:frontend/features/profile/presentation/providers/user_profile_provider.dart';
 
 List<bool> _passwordRequirementChecks(String password) => [
   password.length >= 8,
@@ -79,15 +80,20 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       final user = await ref.read(authApiProvider).register(nama, email, sandi);
       if (!mounted) return;
       ref.read(authSessionProvider.notifier).set(user);
+      // Fetch profil fresh dari database
+      try {
+        await ref.read(userProfileProvider.notifier).fetchProfile();
+      } catch (_) {
+        // Gagal fetch, lanjutkan dengan data lokal
+      }
       ref.read(onboardingProvider.notifier).resetGuide();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Registrasi berhasil. Selamat datang!')),
       );
       Navigator.pushNamedAndRemoveUntil(
         context,
-        AppRoutes.onboarding,
+        AppRoutes.newUserSetup,
         (route) => false,
-        arguments: true,
       );
     } on AuthException catch (e) {
       if (!mounted) return;
