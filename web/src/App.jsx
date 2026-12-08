@@ -5,6 +5,7 @@ import UploadPanel from "./components/UploadPanel";
 import TrainPanel from "./components/TrainPanel";
 import ResultsPanel from "./components/ResultsPanel";
 import RunsPanel from "./components/RunsPanel";
+import UsersPanel from "./components/UsersPanel";
 
 export default function App() {
   const [health, setHealth] = useState(null);
@@ -16,6 +17,7 @@ export default function App() {
   const [promoteState, setPromoteState] = useState({ busy: "", ok: false, name: "" });
   const [token, setToken] = useState(() => localStorage.getItem("sleepwise.trainingToken") ?? "");
   const [notice, setNotice] = useState("");
+  const [activeTab, setActiveTab] = useState("ml"); // "ml" | "users"
 
   const refreshMeta = useCallback(async () => {
     try {
@@ -80,19 +82,51 @@ export default function App() {
               SW
             </span>
             <div>
-              <h1 className="text-xl font-bold text-white sm:text-2xl">SleepWise · ML Training</h1>
+              <h1 className="text-xl font-bold text-white sm:text-2xl">
+                {activeTab === "users" ? "SleepWise · Manajemen User" : "SleepWise · ML Training"}
+              </h1>
               <p className="text-xs text-slate-400 sm:text-sm">
-                Upload dataset → latih Decision Tree & Random Forest → bandingkan → aktifkan model.
+                {activeTab === "users"
+                  ? "Kelola akun pengguna, blokir (ban) akses, atau hapus akun secara permanen."
+                  : "Upload dataset → latih Decision Tree & Random Forest → bandingkan → aktifkan model."}
               </p>
             </div>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Pill tone={dbState}>MySQL {health ? (health.database === "up" ? "up" : "down") : "…"}</Pill>
-          <Pill tone={modelState}>model aktif: {health?.selected_model ?? "—"}</Pill>
+          {activeTab === "ml" && (
+            <Pill tone={modelState}>model aktif: {health?.selected_model ?? "—"}</Pill>
+          )}
           <Pill tone="slate">/api → 127.0.0.1:5000</Pill>
         </div>
       </header>
+
+      {/* Navigasi Tab Halaman */}
+      <nav className="mb-6 flex gap-2 border-b border-white/10 pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveTab("ml")}
+          className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+            activeTab === "ml"
+              ? "bg-emerald-500 text-slate-950"
+              : "bg-white/5 text-slate-300 hover:bg-white/10"
+          }`}
+        >
+          ML Training
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("users")}
+          className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+            activeTab === "users"
+              ? "bg-emerald-500 text-slate-950"
+              : "bg-white/5 text-slate-300 hover:bg-white/10"
+          }`}
+        >
+          Manajemen User
+        </button>
+      </nav>
 
       {healthError && (
         <div className="mb-4">
@@ -102,40 +136,46 @@ export default function App() {
           </Alert>
         </div>
       )}
-      {notice && <div className="mb-4"><Alert tone="amber">{notice}</Alert></div>}
 
-      <div className="space-y-5">
-        <UploadPanel dataset={dataset} onUploaded={setDataset} token={token} />
-        <TrainPanel
-          dataset={dataset}
-          onTrained={handleTrained}
-          token={token}
-          busy={busy}
-          setBusy={setBusy}
-        />
+      {/* Konten Halaman Sesuai Tab Aktif */}
+      {activeTab === "users" ? (
+        <UsersPanel />
+      ) : (
+        <div className="space-y-5">
+          {notice && <Alert tone="amber">{notice}</Alert>}
 
-        <div id="hasil">
-          <ResultsPanel result={result} onPromote={handlePromote} promoteState={promoteState} />
+          <UploadPanel dataset={dataset} onUploaded={setDataset} token={token} />
+          <TrainPanel
+            dataset={dataset}
+            onTrained={handleTrained}
+            token={token}
+            busy={busy}
+            setBusy={setBusy}
+          />
+
+          <div id="hasil">
+            <ResultsPanel result={result} onPromote={handlePromote} promoteState={promoteState} />
+          </div>
+
+          <RunsPanel runs={runs} onOpen={openRun} activeRun={result?.run_id} />
+
+          <Card title="Pengaturan" subtitle="Opsional. Token hanya perlu bila TRAINING_TOKEN diisi pada backend/.env.">
+            <label className="block max-w-sm">
+              <span className="mb-1 block text-xs font-medium text-slate-300">X-Training-Token</span>
+              <input
+                type="password"
+                value={token}
+                onChange={(e) => onTokenChange(e.target.value)}
+                placeholder="kosongkan bila backend tidak memakai token"
+                className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+              />
+            </label>
+            <p className="mt-3 text-[11px] text-slate-500">
+              Prediksi adalah estimasi model machine learning, bukan diagnosis medis.
+            </p>
+          </Card>
         </div>
-
-        <RunsPanel runs={runs} onOpen={openRun} activeRun={result?.run_id} />
-
-        <Card title="Pengaturan" subtitle="Opsional. Token hanya perlu bila TRAINING_TOKEN diisi pada backend/.env.">
-          <label className="block max-w-sm">
-            <span className="mb-1 block text-xs font-medium text-slate-300">X-Training-Token</span>
-            <input
-              type="password"
-              value={token}
-              onChange={(e) => onTokenChange(e.target.value)}
-              placeholder="kosongkan bila backend tidak memakai token"
-              className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
-            />
-          </label>
-          <p className="mt-3 text-[11px] text-slate-500">
-            Prediksi adalah estimasi model machine learning, bukan diagnosis medis.
-          </p>
-        </Card>
-      </div>
+      )}
 
       <footer className="mt-8 text-center text-[11px] text-slate-600">
         SleepWise · Flask + scikit-learn + MySQL · React + Tailwind

@@ -46,9 +46,14 @@ def current_user():
     payload = read_token(token) if token else None
     if payload is None:
         return None
-    return db.query_one(
-        "SELECT id, full_name, email, role FROM users WHERE id = %s", (payload["uid"],)
+    user = db.query_one(
+        "SELECT id, full_name, email, role, is_banned FROM users WHERE id = %s",
+        (payload["uid"],),
     )
+    # Jika user tidak ada atau baru saja di-ban admin, anggap token tidak sah
+    if user is None or user.get("is_banned"):
+        return None
+    return user
 
 
 def _clean(payload: dict, *keys):
@@ -108,12 +113,19 @@ def login():
         }), 400
 
     user = db.query_one(
-        "SELECT id, full_name, email, role, password_hash FROM users WHERE email = %s", (email,)
+        """SELECT id, full_name, email, role, password_hash, is_banned, ban_reason
+           FROM users WHERE email = %s""",
+        (email,),
     )
     if user is None:
         return _error("email atau kata sandi salah", 401)
     if not check_password_hash(user["password_hash"], sandi):
         return _error("email atau kata sandi salah", 401)
+
+    # Tolak akses jika akun sedang diblokir oleh admin
+    if user.get("is_banned"):
+        alasan = user.get("ban_reason") or "Melanggar ketentuan penggunaan SleepWise."
+        return _error(f"Akun Anda telah diblokir oleh admin. Alasan: {alasan}", 403)
 
     return jsonify({
         "status": "success",
