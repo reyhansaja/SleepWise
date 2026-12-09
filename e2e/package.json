@@ -1,0 +1,17 @@
+{
+  "name": "sleepwise-e2e",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Playwright E2E suite: SleepWise web (ML training + manajemen user) & Flask API",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:ui": "playwright test --ui",
+    "test:report": "playwright show-report",
+    "codegen": "playwright codegen http://localhost:5173"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}
