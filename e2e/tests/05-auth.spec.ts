@@ -99,11 +99,19 @@ test.describe("Autentikasi, kebijakan kata sandi & reset", () => {
     expect((await res.json()).error).toBe("format email tidak valid");
   });
 
-  test("TC-AU.10 forgot-password tanpa SMTP terkonfigurasi -> 503", async ({ request }) => {
+  test("TC-AU.10 forgot-password untuk email tak terdaftar tidak membocorkan akun", async ({ request }) => {
+    // Email unik yang tidak pernah didaftarkan: backend keluar lebih awal sebelum mengirim
+    // email, jadi jalur ini aman dipanggil tanpa mengirim surel sungguhan.
     const res = await request.post(`${API}/auth/forgot-password`, { data: { email: uniqueEmail("forgot") } });
-    test.skip(res.status() === 202, "SMTP sudah dikonfigurasi; jalur 503 tidak berlaku");
-    expect(res.status()).toBe(503);
-    expect((await res.json()).error).toContain("belum dikonfigurasi");
+    const body = await res.json();
+    // SMTP belum dikonfigurasi -> 503; sudah dikonfigurasi -> 202 dengan pesan generik.
+    expect([202, 503]).toContain(res.status());
+    if (res.status() === 503) {
+      expect(body.error).toContain("belum dikonfigurasi");
+    } else {
+      expect(body.message).toBe("Jika email terdaftar, tautan reset akan dikirim.");
+      expect(body).not.toHaveProperty("data");
+    }
   });
 
   test("TC-AU.11 halaman reset dengan token palsu -> 400 HTML yang ramah", async ({ request }) => {
@@ -115,10 +123,15 @@ test.describe("Autentikasi, kebijakan kata sandi & reset", () => {
     expect(html).not.toContain("palsu"); // token tidak dipantulkan balik
   });
 
-  test("TC-AU.12 login Google tanpa GOOGLE_CLIENT_ID -> 503", async ({ request }) => {
+  test("TC-AU.12 login Google dengan token palsu tidak pernah diterima", async ({ request }) => {
     const res = await request.post(`${API}/auth/google`, { data: { id_token: "abc" } });
-    test.skip(res.status() === 200, "GOOGLE_CLIENT_ID terkonfigurasi");
-    expect(res.status()).toBe(503);
-    expect((await res.json()).error).toContain("belum dikonfigurasi");
+    const body = await res.json();
+    // Dua konfigurasi sah: GOOGLE_CLIENT_ID kosong -> 503; terisi -> verifikasi Google -> 401.
+    expect([401, 503]).toContain(res.status());
+    if (res.status() === 503) {
+      expect(body.error).toContain("belum dikonfigurasi");
+    } else {
+      expect(body.error).toContain("token Google tidak valid");
+    }
   });
 });

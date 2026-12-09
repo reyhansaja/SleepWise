@@ -101,4 +101,24 @@ test.describe("Profil & notifikasi", () => {
     const ok = await request.post(`${API}/auth/login`, { data: { email: user.email, kata_sandi: PASSWORD } });
     expect(ok.status()).toBe(200);
   });
+
+  test("TC-PR.8 username tidak unik: dua akun boleh memakai username sama", async ({ request }) => {
+    // defect F-08: kolom users.username tidak punya UNIQUE KEY, jadi identitas tampilan bisa bentrok.
+    const a = await registerUser(request, uniqueEmail("dupname-a"));
+    const b = await registerUser(request, uniqueEmail("dupname-b"));
+    const shared = `sama-${Date.now()}`;
+
+    const resA = await request.post(`${API}/auth/profile`, {
+      headers: { Authorization: `Bearer ${a.token}` },
+      data: { full_name: "User A", username: shared },
+    });
+    const resB = await request.post(`${API}/auth/profile`, {
+      headers: { Authorization: `Bearer ${b.token}` },
+      data: { full_name: "User B", username: shared },
+    });
+
+    expect(resA.status()).toBe(200);
+    expect(resB.status()).toBe(200);
+    expect((await resB.json()).data.username).toBe(shared);
+  });
 });

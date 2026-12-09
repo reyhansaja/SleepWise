@@ -14,6 +14,7 @@ const PYTHON = path.resolve(HERE, "../.venv/Scripts/python.exe");
  */
 export default defineConfig({
   testDir: "./tests",
+  globalSetup: "./global-setup.ts",
   timeout: 180_000,
   expect: { timeout: 20_000 },
   fullyParallel: false,

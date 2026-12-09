@@ -10,11 +10,15 @@ test.describe("Training & hasil", () => {
     await expect(page.locator(SEL.cardDataset).getByText("skema proyek · siap produksi")).toBeVisible();
 
     await page.locator(SEL.balanceSelect).selectOption("undersample");
-    await setNumberField(page, "n_estimators", "40");
+    await setNumberField(page, "n_estimators", "20");
     await setNumberField(page, "folds (CV)", "2");
 
     const [response] = await Promise.all([
-      page.waitForResponse((r) => r.url().endsWith("/api/ml/train") && r.request().method() === "POST"),
+      // training nyata butuh 8-15 detik; waitForResponse mewarisi actionTimeout 20s -> beri timeout sendiri
+      page.waitForResponse(
+        (r) => r.url().endsWith("/api/ml/train") && r.request().method() === "POST",
+        { timeout: 120_000 },
+      ),
       page.locator(SEL.trainButton).click(),
     ]);
     expect(response.status()).toBe(201);
@@ -41,6 +45,7 @@ test.describe("Training & hasil", () => {
     const dataset = await upload.json();
     const res = await request.post(`${API}/ml/train`, {
       data: { dataset_id: dataset.dataset_id, params: { balance_strategy: "smote", folds: 2 } },
+      timeout: 120_000,
     });
     expect(res.status()).toBe(400);
     expect((await res.json()).error).toContain("balance_strategy");
@@ -59,7 +64,10 @@ test.describe("Training & hasil", () => {
   });
 
   test("TC-TR.4 train menolak dataset_id tak dikenal", async ({ request }) => {
-    const res = await request.post(`${API}/ml/train`, { data: { dataset_id: "tidakada1234", params: {} } });
+    const res = await request.post(`${API}/ml/train`, {
+      data: { dataset_id: "tidakada1234", params: {} },
+      timeout: 120_000,
+    });
     expect(res.status()).toBe(400);
     expect((await res.json()).error).toContain("tidak ditemukan");
   });
@@ -103,6 +111,7 @@ test.describe("Training & hasil", () => {
     const dataset = await upload.json();
     const res = await request.post(`${API}/ml/train`, {
       data: { dataset_id: dataset.dataset_id, params: { balance_strategy: "undersample", folds: 2, n_estimators: 20 } },
+      timeout: 120_000,
     });
     expect(res.status()).toBe(500);
     expect((await res.json()).error).toContain("training gagal");
@@ -116,6 +125,7 @@ test.describe("Training & hasil", () => {
     const dataset = await upload.json();
     const res = await request.post(`${API}/ml/train`, {
       data: { dataset_id: dataset.dataset_id, params: { balance_strategy: "oversample", folds: 2, n_estimators: 20 } },
+      timeout: 120_000,
     });
     expect(res.status()).toBe(201);
     const run = await res.json();

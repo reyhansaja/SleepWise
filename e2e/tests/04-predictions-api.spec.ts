@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { API, SEVERE_INPUT, VALID_INPUT } from "./helpers";
+import { API, SEVERE_INPUT, VALID_INPUT, registerUser, uniqueEmail } from "./helpers";
 
 test.describe("API prediksi kualitas tidur", () => {
   test("TC-API.1 input valid menghasilkan prediksi + rekomendasi tersimpan", async ({ request }) => {
@@ -86,11 +86,21 @@ test.describe("API prediksi kualitas tidur", () => {
 
   test("TC-API.10 riwayat tanpa token membuka data semua user", async ({ request }) => {
     // defect F-03: tanpa token user_id = NULL -> query tanpa filter, email user ikut terkirim.
+    // Fixture dibuat sendiri agar test tidak bergantung isi DB sebelumnya.
+    const user = await registerUser(request, uniqueEmail("leak"));
+    const created = await (
+      await request.post(`${API}/predictions`, {
+        data: VALID_INPUT,
+        headers: { Authorization: `Bearer ${user.token}` },
+      })
+    ).json();
+    expect(created.stored).toBe(true);
+
     const res = await request.get(`${API}/predictions?limit=50`);
     expect(res.status()).toBe(200);
     const body = await res.json();
-    expect(body.count).toBeGreaterThan(0);
-    const owners = new Set(body.data.map((r: { user_email: string | null }) => r.user_email).filter(Boolean));
-    expect(owners.size).toBeGreaterThan(0);
+    const row = body.data.find((item: { id: number }) => item.id === created.id);
+    expect(row).toBeTruthy();
+    expect(row.user_email).toBe(user.email);
   });
 });
