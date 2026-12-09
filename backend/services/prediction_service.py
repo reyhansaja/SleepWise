@@ -7,35 +7,26 @@ from services.model_loader import ModelUnavailable, registry
 
 log = logging.getLogger(__name__)
 
-# field API -> kolom dataset
+# field API -> kolom dataset (7 fitur utama SleepWise)
 FIELD_MAP = {
     "gender": "Gender",
     "age": "Age",
-    "occupation": "Occupation",
     "sleep_duration": "Sleep Duration",
-    "physical_activity_level": "Physical Activity Level",
     "stress_level": "Stress Level",
     "bmi_category": "BMI Category",
     "heart_rate": "Heart Rate",
     "daily_steps": "Daily Steps",
-    "sleep_disorder": "Sleep Disorder",
-    "systolic_bp": "Systolic_BP",
-    "diastolic_bp": "Diastolic_BP",
 }
 
-CATEGORICAL_FIELDS = ("gender", "occupation", "bmi_category", "sleep_disorder")
+CATEGORICAL_FIELDS = ("gender", "bmi_category")
 NUMERIC_RANGES = {
     "age": (1, 120),
     "sleep_duration": (0.0, 24.0),
-    "physical_activity_level": (0, 1440),
     "stress_level": (1, 10),
     "heart_rate": (30, 220),
     "daily_steps": (0, 100000),
-    "systolic_bp": (60, 260),
-    "diastolic_bp": (30, 160),
 }
-REQUIRED_NUMERIC = ("age", "sleep_duration", "physical_activity_level", "stress_level",
-                    "heart_rate", "daily_steps")
+REQUIRED_NUMERIC = ("age", "sleep_duration", "stress_level", "heart_rate", "daily_steps")
 REQUIRED_CATEGORICAL = ("gender", "bmi_category")
 
 BMI_LABELS = {"underweight", "normal", "normal weight", "overweight", "obese"}
@@ -107,19 +98,6 @@ def normalize(payload) -> tuple[dict, list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
 
-    # Tekanan darah boleh dikirim sebagai "120/80"
-    if "blood_pressure" in raw and "/" in str(raw["blood_pressure"]):
-        parts = str(raw["blood_pressure"]).split("/")
-        if len(parts) == 2:
-            raw.setdefault("systolic_bp", parts[0])
-            raw.setdefault("diastolic_bp", parts[1])
-
-    if not raw.get("systolic_bp") or not raw.get("diastolic_bp"):
-        errors.append(
-            "Field 'systolic_bp' dan 'diastolic_bp' wajib diisi, "
-            "atau kirim 'blood_pressure' dengan format \"120/80\"."
-        )
-
     cleaned: dict = {}
     for field in CATEGORICAL_FIELDS:
         value = raw.get(field)
@@ -155,9 +133,6 @@ def normalize(payload) -> tuple[dict, list[str], list[str]]:
         warning = out_of_range(field, cleaned[field])
         if warning:
             warnings.append(warning)
-
-    cleaned["sleep_disorder"] = cleaned.get("sleep_disorder", "None")
-    cleaned.setdefault("occupation", "Other")
 
     if "user_id" in raw and raw["user_id"] not in (None, ""):
         try:

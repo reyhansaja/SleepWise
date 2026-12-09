@@ -29,6 +29,20 @@ class UserProfile {
     );
   }
 
+  int get age {
+    final computed = DateTime.now().year - birthDate.year;
+    return computed < 1 ? 1 : computed;
+  }
+
+  /// Mapping gender profil ('Laki-laki'/'Perempuan') ke format model ('Male'/'Female').
+  String get modelGender {
+    final normalized = gender.trim().toLowerCase();
+    if (normalized.contains('perempuan') || normalized == 'female') {
+      return 'Female';
+    }
+    return 'Male';
+  }
+
   String get birthDateFormatted {
     const months = [
       'Januari',

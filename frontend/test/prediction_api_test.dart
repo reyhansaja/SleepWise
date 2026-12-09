@@ -33,13 +33,13 @@ void main() {
 
     final repo = ApiPredictionRepository();
     final result = await repo.predict(const PredictionInput(
+      gender: 'Male',
+      age: 30,
       sleepDuration: 5,
-      physicalActivityLevel: 0,
       stressLevel: 9,
-      caffeineServings: 4,
-      nightScreenMinutes: 90,
       heartRate: 88,
-      bmiCategory: 2,
+      bmiCategory: 'Overweight',
+      dailySteps: 3000,
     ));
 
     expect(result.label, isNotEmpty);
@@ -47,13 +47,13 @@ void main() {
     expect(result.recommendations, isNotEmpty);
 
     final good = await repo.predict(const PredictionInput(
+      gender: 'Female',
+      age: 29,
       sleepDuration: 8.5,
-      physicalActivityLevel: 2,
       stressLevel: 2,
-      caffeineServings: 0,
-      nightScreenMinutes: 10,
       heartRate: 60,
-      bmiCategory: 1,
+      bmiCategory: 'Normal',
+      dailySteps: 9000,
     ));
     expect(good.label, isNotEmpty);
   }, timeout: const Timeout(Duration(seconds: 60)));
@@ -65,16 +65,14 @@ void main() {
     }
 
     final repo = ApiPredictionRepository();
-    // bmiCategory 9 dipetakan ke 'Obese' (clamp), jadi pakai heart_rate ekstrem
-    // lewat input yang tetap valid: pastikan tidak ada exception jaringan.
     final result = await repo.predict(const PredictionInput(
+      gender: 'Male',
+      age: 25,
       sleepDuration: 0,
-      physicalActivityLevel: 1,
       stressLevel: 1,
-      caffeineServings: 0,
-      nightScreenMinutes: 0,
       heartRate: 30,
-      bmiCategory: 0,
+      bmiCategory: 'Underweight',
+      dailySteps: 1000,
     ));
     expect(result.score, inInclusiveRange(0, 100));
   }, timeout: const Timeout(Duration(seconds: 60)));

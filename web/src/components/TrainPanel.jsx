@@ -24,10 +24,27 @@ const NUMBER_FIELDS = [
 export default function TrainPanel({ dataset, onTrained, token, busy, setBusy }) {
   const [params, setParams] = useState(DEFAULTS);
   const [target, setTarget] = useState("");
+  const [testSource, setTestSource] = useState("split");
+  const [testDataset, setTestDataset] = useState(null);
+  const [uploadingTest, setUploadingTest] = useState(false);
   const [error, setError] = useState("");
 
   const derived = dataset?.project_schema;
   const targetValue = derived ? "Quality of Sleep" : target;
+
+  async function handleTestFile(file) {
+    if (!file) return;
+    setError("");
+    setUploadingTest(true);
+    try {
+      const uploaded = await api.upload(file, token, "test");
+      setTestDataset(uploaded);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setUploadingTest(false);
+    }
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -36,12 +53,17 @@ export default function TrainPanel({ dataset, onTrained, token, busy, setBusy })
       setError("Pilih kolom target terlebih dahulu.");
       return;
     }
+    if (testSource === "upload" && !testDataset) {
+      setError("Unggah file CSV data testing terlebih dahulu.");
+      return;
+    }
     setError("");
     setBusy(true);
     try {
       const payload = {
         dataset_id: dataset.dataset_id,
         target_column: derived ? undefined : target,
+        test_dataset_id: testSource === "upload" ? testDataset.dataset_id : undefined,
         params: {
           ...params,
           max_depth: params.max_depth === "" ? null : Number(params.max_depth),
@@ -93,21 +115,63 @@ export default function TrainPanel({ dataset, onTrained, token, busy, setBusy })
           </div>
         </div>
 
-        <label className="block sm:max-w-xs">
-          <span className="mb-1 block text-xs font-medium text-slate-300">Sampling data latih</span>
-          <select
-            value={params.balance_strategy}
-            onChange={(e) => setParams((prev) => ({ ...prev, balance_strategy: e.target.value }))}
-            className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
-          >
-            <option value="undersample">Undersampling (ikuti kelas terkecil)</option>
-            <option value="oversample">Oversampling (seimbang)</option>
-            <option value="none">Tanpa balancing</option>
-          </select>
-        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-slate-300">Sampling data latih</span>
+            <select
+              value={params.balance_strategy}
+              onChange={(e) => setParams((prev) => ({ ...prev, balance_strategy: e.target.value }))}
+              className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+            >
+              <option value="undersample">Undersampling (ikuti kelas terkecil)</option>
+              <option value="oversample">Oversampling (seimbang)</option>
+              <option value="none">Tanpa balancing</option>
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-slate-300">Sumber data testing</span>
+            <select
+              value={testSource}
+              onChange={(e) => setTestSource(e.target.value)}
+              className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+            >
+              <option value="split">Split dari data training</option>
+              <option value="upload">Upload data testing sendiri (CSV)</option>
+            </select>
+          </label>
+        </div>
+
+        {testSource === "upload" && (
+          <div className="rounded-xl border border-white/10 bg-slate-950/40 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-medium text-slate-200">File CSV Data Testing</p>
+                <p className="text-[11px] text-slate-400">Kolom fitur & target harus sama dengan data training (minimal 5 baris).</p>
+              </div>
+              <label className="cursor-pointer rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-400/20">
+                {uploadingTest ? "Mengunggah…" : testDataset ? "Ganti CSV Testing" : "Pilih CSV Testing"}
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="hidden"
+                  disabled={uploadingTest || busy}
+                  onChange={(e) => handleTestFile(e.target.files?.[0])}
+                />
+              </label>
+            </div>
+            {testDataset && (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Pill tone="blue">{testDataset.dataset_filename}</Pill>
+                <Pill tone="green">{testDataset.rows} baris</Pill>
+                <Pill>id: {testDataset.dataset_id}</Pill>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {NUMBER_FIELDS.map((field) => (
+          {NUMBER_FIELDS.filter((f) => !(testSource === "upload" && f.key === "test_size")).map((field) => (
             <label key={field.key} className="block">
               <span className="mb-1 block text-xs font-medium text-slate-300">{field.label}</span>
               <input

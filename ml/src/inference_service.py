@@ -43,15 +43,6 @@ class SleepWisePredictor:
             "blood_pressure": "120/80"  # atau systolic_bp & diastolic_bp langsung
         }
         """
-        # Parsing Blood Pressure jika dikirim format '120/80'
-        if "blood_pressure" in input_dict and "/" in str(input_dict["blood_pressure"]):
-            bp_parts = str(input_dict["blood_pressure"]).split("/")
-            systolic = int(bp_parts[0])
-            diastolic = int(bp_parts[1])
-        else:
-            systolic = int(input_dict.get("systolic_bp", 120))
-            diastolic = int(input_dict.get("diastolic_bp", 80))
-
         # BMI standarisasi
         bmi = input_dict.get("bmi_category", "Normal")
         if bmi == "Normal Weight":
@@ -59,17 +50,12 @@ class SleepWisePredictor:
 
         data = {
             "Gender": [input_dict.get("gender", "Male")],
-            "Occupation": [input_dict.get("occupation", "Engineer")],
             "BMI Category": [bmi],
-            "Sleep Disorder": [input_dict.get("sleep_disorder", "None")],
             "Age": [int(input_dict.get("age", 30))],
             "Sleep Duration": [float(input_dict.get("sleep_duration", 7.0))],
-            "Physical Activity Level": [int(input_dict.get("physical_activity_level", 50))],
             "Stress Level": [int(input_dict.get("stress_level", 5))],
             "Heart Rate": [int(input_dict.get("heart_rate", 70))],
             "Daily Steps": [int(input_dict.get("daily_steps", 6000))],
-            "Systolic_BP": [systolic],
-            "Diastolic_BP": [diastolic]
         }
 
         return pd.DataFrame(data)
@@ -83,9 +69,8 @@ class SleepWisePredictor:
         X_trans = self.preprocessor.transform(df_input)
 
         # Ambil nama fitur yang cocok dengan input model
-        cat_features = ['Gender', 'Occupation', 'BMI Category', 'Sleep Disorder']
-        num_features = ['Age', 'Sleep Duration', 'Physical Activity Level', 'Stress Level',
-                        'Heart Rate', 'Daily Steps', 'Systolic_BP', 'Diastolic_BP']
+        cat_features = ['Gender', 'BMI Category']
+        num_features = ['Age', 'Sleep Duration', 'Stress Level', 'Heart Rate', 'Daily Steps']
         cat_names = self.preprocessor.named_transformers_['cat'].get_feature_names_out(cat_features).tolist()
         all_features = cat_names + num_features
         X_trans_df = pd.DataFrame(X_trans, columns=all_features)

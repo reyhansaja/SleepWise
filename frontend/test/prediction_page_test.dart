@@ -59,19 +59,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.text('Perlu perhatian'), findsOneWidget);
-    expect(find.text('keyakinan 87%'), findsOneWidget);
+    expect(find.textContaining('87%'), findsOneWidget);
     expect(find.text('Turunkan tingkat stres sebelum tidur.'), findsOneWidget);
     expect(find.text('Tidur minimal 7 jam per malam.'), findsOneWidget);
 
-    // payload yang dikirim sesuai kontrak backend
+    // payload yang dikirim sesuai kontrak backend (7 fitur)
     final sent = fake.sent()!;
     expect(sent['sleep_duration'], 7.5);
     expect(sent['stress_level'], 4);
     expect(sent['heart_rate'], 68);
     expect(sent['bmi_category'], 'Normal');
-    expect(sent['physical_activity_level'], 45);
+    expect(sent['age'], DateTime.now().year - 2002);
     expect(sent.keys, containsAll(<String>[
-      'gender', 'age', 'daily_steps', 'systolic_bp', 'diastolic_bp', 'sleep_disorder',
+      'gender', 'age', 'daily_steps',
     ]));
   });
 
