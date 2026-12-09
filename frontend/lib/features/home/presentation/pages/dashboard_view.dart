@@ -22,11 +22,6 @@ Color _surfaceColor(BuildContext context) =>
     ? const Color(0xFF192238)
     : Theme.of(context).colorScheme.surface;
 
-Color _surfaceDarkColor(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-    ? const Color(0xFF10192D)
-    : const Color(0xFFF1F5F9);
-
 // Halaman utama menyimpan tab yang dipilih dan menyusun konten yang bisa digulir.
 class DashboardView extends StatefulWidget {
   final bool showBottomNav;
@@ -159,8 +154,6 @@ class _DashboardContent extends ConsumerWidget {
           OnboardingChecklistCard(onTabSelected: onTabSelected),
           const SizedBox(height: 16),
         ],
-        const _SleepSummaryCard(),
-        const SizedBox(height: 28),
         _PredictionBanner(
           onTap: () {
             if (onTabSelected != null) {
@@ -181,10 +174,8 @@ class _DashboardContent extends ConsumerWidget {
             }
           },
         ),
-        const SizedBox(height: 25),
-        const _RoutineCard(),
         const SizedBox(height: 20),
-        const _DailyTipCard(),
+        _DailyTipCard(latest: latest),
       ],
     );
   }
@@ -423,225 +414,6 @@ class _ActiveNotificationBanner extends ConsumerWidget {
   }
 }
 
-// Kartu ringkasan tidur merangkum skor, durasi, detak jantung, stres, dan layar.
-class _SleepSummaryCard extends StatelessWidget {
-  const _SleepSummaryCard({this.latest, this.isLoading = false});
-
-  final SleepRecord? latest;
-  final bool isLoading;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final isDarkMode = colors.brightness == Brightness.dark;
-
-    final (badgeLabel, badgeColor, badgeIcon) = switch (latest?.quality) {
-      'Good' => ('Good Sleep (Kualitas Baik)', _mint, Icons.verified_rounded),
-      'Average' => ('Average Sleep (Kualitas Cukup)', _orange, Icons.info_outline_rounded),
-      'Poor' => ('Poor Sleep (Perlu Perhatian)', const Color(0xFFFF8F8F), Icons.warning_amber_rounded),
-      _ => (
-          isLoading ? 'Memuat Data...' : 'Belum Ada Evaluasi',
-          colors.onSurfaceVariant,
-          Icons.bedtime_outlined,
-        ),
-    };
-
-    final durationText = latest != null ? latest!.duration.toStringAsFixed(1) : '0.0';
-    final dateTag = latest?.date ?? 'Belum ada data';
-    final heartRateText = latest != null ? '${latest!.heartRate}' : '-';
-    final stressText = latest != null ? '${latest!.stressLevel}/10' : '-';
-    final scoreText = latest != null ? '${latest!.score}%' : '-';
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(40),
-        gradient: LinearGradient(
-          colors: isDarkMode
-              ? const [Color(0xFF1D293E), Color(0xFF202844), Color(0xFF141D30)]
-              : [colors.surface, const Color(0xFFEFF4FF), colors.surface],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: badgeColor.withValues(alpha: isDarkMode ? 0.2 : 0.12),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(badgeIcon, color: badgeColor, size: 15),
-                const SizedBox(width: 6),
-                Text(
-                  badgeLabel,
-                  style: TextStyle(
-                    color: badgeColor,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'Durasi Evaluasi Tidur',
-            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
-          ),
-          const SizedBox(height: 5),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                durationText,
-                style: TextStyle(
-                  color: colors.onSurface,
-                  fontSize: 34,
-                  height: 1,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: Text(
-                  'Jam',
-                  style: TextStyle(
-                    color: colors.onSurfaceVariant,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const Spacer(),
-              _CompactTag(
-                icon: Icons.nightlight_outlined,
-                label: dateTag,
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: _SleepMetric(
-                  icon: Icons.favorite_border_rounded,
-                  iconColor: const Color(0xFFFF9C9C),
-                  value: heartRateText,
-                  label: 'bpm detak',
-                ),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: _SleepMetric(
-                  icon: Icons.sentiment_satisfied_alt_rounded,
-                  iconColor: _orange,
-                  value: stressText,
-                  label: 'tingkat stres',
-                ),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: _SleepMetric(
-                  icon: Icons.auto_awesome,
-                  iconColor: const Color(0xFFB5C3FF),
-                  value: scoreText,
-                  label: 'keyakinan ML',
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// Chip kecil digunakan untuk label waktu dan periode tidur.
-class _CompactTag extends StatelessWidget {
-  const _CompactTag({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: _surfaceDarkColor(context),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: _mint, size: 14),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 10),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// Satu metrik kecil pada kartu evaluasi tidur.
-class _SleepMetric extends StatelessWidget {
-  const _SleepMetric({
-    required this.icon,
-    required this.iconColor,
-    required this.value,
-    required this.label,
-  });
-
-  final IconData icon;
-  final Color iconColor;
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 3),
-      color: _surfaceDarkColor(context),
-      child: Column(
-        children: [
-          Icon(icon, color: iconColor, size: 18),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: TextStyle(
-              color: colors.onSurface,
-              fontSize: 18,
-              height: 1,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 9),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 // Banner ungu menonjolkan aksi untuk melihat prediksi tidur harian.
 class _PredictionBanner extends StatelessWidget {
   const _PredictionBanner({this.onTap});
@@ -686,28 +458,14 @@ class _PredictionBanner extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Prediksi Hari Ini',
-                    style: TextStyle(
-                      color: Color(0xFF171E67),
-                      fontSize: 18,
-                      height: 1.1,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  SizedBox(height: 3),
-                  Text(
-                    'Isi 7 parameter untuk estimasi instan ML',
-                    style: TextStyle(
-                      color: Color(0xFF292F7F),
-                      fontSize: 11,
-                      height: 1.25,
-                    ),
-                  ),
-                ],
+              child: Text(
+                'Prediksi Hari Ini',
+                style: TextStyle(
+                  color: Color(0xFF171E67),
+                  fontSize: 18,
+                  height: 1.1,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
             const SizedBox(width: 6),
@@ -1221,102 +979,117 @@ class _DistributionCard extends StatelessWidget {
   }
 }
 
-// Kartu rutinitas memakai ilustrasi sederhana berbasis gradien dan ikon.
-class _RoutineCard extends StatelessWidget {
-  const _RoutineCard();
+class _SleepTip {
+  const _SleepTip({
+    required this.category,
+    required this.message,
+    required this.icon,
+  });
 
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: _surfaceColor(context),
-        borderRadius: BorderRadius.circular(36),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 78,
-            height: 78,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(28),
-              gradient: const LinearGradient(
-                colors: [
-                  Color(0xFF56647D),
-                  Color(0xFF172137),
-                  Color(0xFF362E43),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-            child: const Icon(
-              Icons.bedtime_rounded,
-              color: Color(0xFFE4D5BF),
-              size: 34,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'MOMEN RELAKSASI',
-                  style: TextStyle(
-                    color: _orange,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Rutinitas Jelang Tidur',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: colors.onSurface,
-                    fontSize: 17,
-                    height: 1.1,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Nyalakan pencahayaan hangat 45 menit sebelum terlelap untuk...',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: colors.onSurfaceVariant,
-                    fontSize: 12,
-                    height: 1.35,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  final String category;
+  final String message;
+  final IconData icon;
 }
 
-// Kartu tips memberi saran kebiasaan tidur harian.
+_SleepTip _tipForLatestRecord(SleepRecord? latest) {
+  if (latest == null) {
+    return const _SleepTip(
+      category: 'Mulai Evaluasi',
+      message:
+          'Lakukan prediksi kualitas tidur pertamamu agar SleepWise dapat memberikan tips yang sesuai dengan kondisi istirahatmu.',
+      icon: Icons.lightbulb_rounded,
+    );
+  }
+
+  final dur = latest.duration.toStringAsFixed(1);
+
+  if (latest.duration < 6.0 && latest.stressLevel >= 7) {
+    return _SleepTip(
+      category: 'Pemulihan & Stres',
+      message:
+          'Tidur terakhirmu sangat singkat ($dur jam) disertai stres tinggi (${latest.stressLevel}/10). Luangkan 5 menit pernapasan 4-7-8 dan majukan jam tidur minimal 30 menit malam ini.',
+      icon: Icons.self_improvement_rounded,
+    );
+  }
+
+  if (latest.duration < 6.5) {
+    return _SleepTip(
+      category: 'Durasi Tidur',
+      message:
+          'Durasi tidur terakhirmu $dur jam. Coba majukan jadwal tidur 20–30 menit dan kurangi paparan layar sebelum tidur agar fase pemulihan tubuh lebih optimal.',
+      icon: Icons.bedtime_rounded,
+    );
+  }
+
+  if (latest.stressLevel >= 7) {
+    return _SleepTip(
+      category: 'Manajemen Stres',
+      message:
+          'Tingkat stres terakhirmu cukup tinggi (${latest.stressLevel}/10). Lakukan pernapasan 4-7-8 atau tulis catatan ringan sebelum berbaring agar pikiran lebih tenang.',
+      icon: Icons.self_improvement_rounded,
+    );
+  }
+
+  if (latest.heartRate >= 85) {
+    return _SleepTip(
+      category: 'Pemulihan Fisik',
+      message:
+          'Detak jantung terakhirmu tercatat ${latest.heartRate} bpm. Hindari kafein setelah pukul 15.00 serta makan berat atau olahraga intens 2–3 jam sebelum tidur.',
+      icon: Icons.favorite_rounded,
+    );
+  }
+
+  if (latest.quality == 'Poor') {
+    return const _SleepTip(
+      category: 'Rekomendasi ML',
+      message:
+          'Kualitas tidur terakhirmu perlu perhatian. Batasi tidur siang maksimal 20 menit sebelum pukul 15.00 dan jaga kamar tetap redup serta sejuk malam ini.',
+      icon: Icons.auto_awesome_rounded,
+    );
+  }
+
+  if (latest.quality == 'Average') {
+    return _SleepTip(
+      category: 'Peningkatan Kualitas',
+      message:
+          'Kualitas tidur terakhirmu cukup ($dur jam). Kurangi paparan cahaya biru 30–45 menit sebelum tidur dan hindari kafein sore agar tidur malam ini lebih nyenyak.',
+      icon: Icons.nights_stay_rounded,
+    );
+  }
+
+  if (latest.duration >= 8.0) {
+    return _SleepTip(
+      category: 'Ritme Sirkadian',
+      message:
+          'Istirahat terakhirmu sangat baik ($dur jam)! Dapatkan paparan sinar matahari pagi 10–15 menit setelah bangun untuk menjaga ritme sirkadian tetap stabil.',
+      icon: Icons.wb_sunny_rounded,
+    );
+  }
+
+  return _SleepTip(
+    category: 'Kualitas Tidur',
+    message:
+        'Kualitas tidur terakhirmu sudah baik ($dur jam)! Pertahankan jam tidur dan bangun yang konsisten setiap hari—termasuk akhir pekan.',
+    icon: Icons.verified_rounded,
+  );
+}
+
+// Kartu tips menampilkan saran adaptif berdasarkan kondisi prediksi terakhir.
 class _DailyTipCard extends StatelessWidget {
-  const _DailyTipCard();
+  const _DailyTipCard({this.latest});
+
+  final SleepRecord? latest;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final tip = _tipForLatestRecord(latest);
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
       decoration: BoxDecoration(
         color: _surfaceColor(context),
-        borderRadius: BorderRadius.circular(38),
+        borderRadius: BorderRadius.circular(32),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1328,10 +1101,10 @@ class _DailyTipCard extends StatelessWidget {
               color: _orange.withValues(alpha: 0.14),
               shape: BoxShape.circle,
             ),
-            child: const Icon(
-              Icons.lightbulb_rounded,
+            child: Icon(
+              tip.icon,
               color: _orange,
-              size: 22,
+              size: 21,
             ),
           ),
           const SizedBox(width: 12),
@@ -1349,23 +1122,27 @@ class _DailyTipCard extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(width: 7),
-                    Text(
-                      '• Rekomendasi ML',
-                      style: TextStyle(
-                        color: colors.onSurfaceVariant,
-                        fontSize: 9,
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '• ${tip.category}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: colors.onSurfaceVariant,
+                          fontSize: 9.5,
+                        ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Hindari kafein setelah pukul 15.00 WIB untuk menjaga fase Deep Sleep optimal malam nanti.',
+                  tip.message,
                   style: TextStyle(
                     color: colors.onSurface,
                     fontSize: 13,
-                    height: 1.65,
+                    height: 1.55,
                   ),
                 ),
               ],

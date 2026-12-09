@@ -92,11 +92,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Budi!'), findsOneWidget);
-    expect(find.text('Poor Sleep (Perlu Perhatian)'), findsOneWidget);
-    expect(find.text('5.2'), findsOneWidget);
-    expect(find.text('88'), findsOneWidget);
-    expect(find.text('8/10'), findsOneWidget);
+    expect(
+      find.text('Kualitas tidurmu terakhir perlu perhatian lebih.'),
+      findsOneWidget,
+    );
     expect(find.text('6.5'), findsOneWidget);
     expect(find.textContaining('50% Baik'), findsOneWidget);
+    expect(find.text('Durasi Evaluasi Tidur'), findsNothing);
+    expect(find.text('MOMEN RELAKSASI'), findsNothing);
+    expect(find.text('Isi 7 parameter untuk estimasi instan ML'), findsNothing);
+
+    // Tips Hari Ini otomatis menyesuaikan kondisi prediksi terakhir tanpa tombol shuffle.
+    expect(find.textContaining('5.2 jam'), findsOneWidget);
+    expect(find.textContaining('8/10'), findsOneWidget);
+    expect(find.textContaining('Tips lain'), findsNothing);
   });
 }
