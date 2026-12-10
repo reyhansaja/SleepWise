@@ -16,10 +16,9 @@ from config import Config
 log = logging.getLogger(__name__)
 _lock = threading.Lock()
 
-CATEGORICAL_DEFAULT = ["Gender", "Occupation", "BMI Category", "Sleep Disorder"]
+CATEGORICAL_DEFAULT = ["Gender", "BMI Category"]
 NUMERICAL_DEFAULT = [
-    "Age", "Sleep Duration", "Physical Activity Level", "Stress Level",
-    "Heart Rate", "Daily Steps", "Systolic_BP", "Diastolic_BP",
+    "Age", "Sleep Duration", "Stress Level", "Heart Rate", "Daily Steps",
 ]
 
 

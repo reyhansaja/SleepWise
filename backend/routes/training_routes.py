@@ -28,8 +28,10 @@ def upload():
     file = request.files.get("file")
     if file is None or not file.filename:
         return jsonify({"error": "kirim file CSV pada field 'file'"}), 400
+    purpose = (request.form.get("purpose") or request.args.get("purpose") or "train").strip().lower()
+    min_rows = 5 if purpose == "test" else 20
     try:
-        return jsonify(training_service.save_upload(file)), 201
+        return jsonify(training_service.save_upload(file, min_rows=min_rows)), 201
     except TrainingError as exc:
         return jsonify({"error": str(exc)}), 400
 
@@ -47,10 +49,13 @@ def train():
     if not dataset_id:
         return jsonify({"error": "dataset_id wajib diisi (hasil endpoint /api/ml/upload)"}), 400
     try:
+        params = payload.get("params") or {}
+        test_dataset_id = payload.get("test_dataset_id") or params.get("test_dataset_id")
         metadata = training_service.run_training(
             dataset_id,
             target_column=payload.get("target_column"),
-            params=payload.get("params") or {},
+            params=params,
+            test_dataset_id=test_dataset_id,
         )
     except TrainingError as exc:
         return jsonify({"error": str(exc)}), 400

@@ -30,6 +30,10 @@ class UserProfileNotifier extends Notifier<UserProfile> {
     state = newProfile;
   }
 
+  void setWearableConnected(bool connected) {
+    state = state.copyWith(isWearableConnected: connected);
+  }
+
   Future<void> fetchProfile() async {
     final user = ref.read(authSessionProvider);
     if (user == null) throw AuthException('Sesi berakhir, silakan login ulang.');

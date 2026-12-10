@@ -14,10 +14,10 @@ Validasi silang menggunakan **Stratified 5-Fold Cross Validation** dengan metrik
   * `n_estimators`: `50`
   * `max_depth`: `6`
   * `min_samples_split`: `5`
-  * `min_samples_leaf`: `2`
-  * `class_weight`: `None`
-  * `max_features`: `log2`
-* **Rata-rata Skor Cross-Validation (Weighted F1):** `98.68%`
+  * `min_samples_leaf`: `1`
+  * `class_weight`: `balanced`
+  * `max_features`: `sqrt`
+* **Rata-rata Skor Cross-Validation (Weighted F1):** `98.30%`
 
 ---
 

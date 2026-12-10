@@ -14,11 +14,11 @@ String apiBaseUrl() {
   return fromEnv.isNotEmpty ? fromEnv : 'http://127.0.0.1:5000/api';
 }
 
-/// Kelas model backend -> bahasa aplikasi.
+/// Kelas model backend -> label tampilan (Good / Average / Poor).
 const _labelTable = {
-  'Good': 'Kualitas tidur baik',
-  'Average': 'Kualitas tidur cukup',
-  'Poor': 'Perlu perhatian',
+  'Good': 'Good',
+  'Average': 'Average',
+  'Poor': 'Poor',
 };
 
 class PredictionException implements Exception {
@@ -47,15 +47,11 @@ class RemotePredictionRepository implements PredictionRepository {
   static Map<String, dynamic> payload(PredictionInput input) => {
         'gender': input.gender,
         'age': input.age,
-        'occupation': input.occupation,
         'sleep_duration': input.sleepDuration,
-        'physical_activity_level': input.physicalActivityLevel,
         'stress_level': input.stressLevel,
         'bmi_category': input.bmiCategory,
         'heart_rate': input.heartRate,
         'daily_steps': input.dailySteps,
-        'systolic_bp': input.systolicBp,
-        'diastolic_bp': input.diastolicBp,
       };
 
   @override

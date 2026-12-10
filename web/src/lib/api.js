@@ -31,9 +31,10 @@ export const api = {
   // Endpoint ML Training (bawaan)
   health: () => request("/health"),
   uploads: () => request("/ml/uploads"),
-  upload: (file, token) => {
+  upload: (file, token, purpose = "train") => {
     const formData = new FormData();
     formData.append("file", file);
+    if (purpose) formData.append("purpose", purpose);
     return request("/ml/upload", { method: "POST", formData, token });
   },
   train: (payload, token) => request("/ml/train", { method: "POST", body: payload, token }),

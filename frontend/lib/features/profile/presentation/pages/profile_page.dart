@@ -11,6 +11,7 @@ import 'package:frontend/features/statistics/data/statistics_provider.dart';
 import 'package:frontend/features/statistics/domain/entities/sleep_stats.dart';
 import '../../domain/entities/user_profile.dart';
 import '../providers/user_profile_provider.dart';
+import 'package:frontend/features/wearable/presentation/providers/ble_wearable_provider.dart';
 import '../widgets/profile_avatar.dart';
 
 class ProfilePage extends ConsumerWidget {
@@ -589,37 +590,48 @@ class ProfilePage extends ConsumerWidget {
             ),
             iconColor: AppTheme.primaryLight, // Tambahkan warna di sini
           ),
-          _buildListItem(
-            context,
-            Icons.watch,
-            'Google Fit & Smartwatch',
-            'Sensor detak jantung & akselerometer',
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
+          Consumer(
+            builder: (context, ref, _) {
+              final connected = ref.watch(userProfileProvider).isWearableConnected;
+              final statusColor = connected
+                  ? AppTheme.success
+                  : Theme.of(context).colorScheme.onSurfaceVariant;
+              return GestureDetector(
+                onTap: () => _showWearableSheet(context, ref, connected),
+                child: _buildListItem(
+                  context,
+                  Icons.watch,
+                  'Google Fit & Smartwatch',
+                  'Sensor detak jantung & akselerometer',
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          connected ? 'Terhubung' : 'Belum terhubung',
+                          style: TextStyle(color: statusColor, fontSize: 9),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.chevron_right,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        size: 16,
+                      ),
+                    ],
                   ),
-                  decoration: BoxDecoration(
-                    color: AppTheme.success.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: const Text(
-                    'Terhubung',
-                    style: TextStyle(color: AppTheme.success, fontSize: 9),
-                  ),
+                  iconColor: statusColor,
                 ),
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.chevron_right,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  size: 16,
-                ),
-              ],
-            ),
-            iconColor: AppTheme.success, // Menambahkan warna hijau
+              );
+            },
           ),
           _buildListItem(
             context,
@@ -746,6 +758,143 @@ class ProfilePage extends ConsumerWidget {
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
         ),
       ),
+    );
+  }
+
+  void _showWearableSheet(BuildContext context, WidgetRef ref, bool connected) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return Consumer(
+          builder: (context, ref, _) {
+            final colors = Theme.of(context).colorScheme;
+            final ble = ref.watch(bleWearableProvider);
+            final isConn = ble.isConnected || connected;
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.bluetooth_connected,
+                          color: isConn ? AppTheme.success : colors.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Smartwatch (Bluetooth BLE)',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: colors.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (ble.isConnected) ...[
+                      Text(
+                        'Terhubung ke ${ble.deviceName ?? 'Smartwatch'}',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.success,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Detak Jantung: ${ble.heartRate != null ? '${ble.heartRate} bpm' : 'Menunggu sensor...'}'
+                        '  •  Langkah: ${ble.dailySteps ?? '—'}',
+                        style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+                      ),
+                    ] else
+                      Text(
+                        'Pindai smartwatch terdekat lewat Bluetooth LE (layanan Heart Rate 0x180D).',
+                        style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+                      ),
+                    if (ble.error != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        ble.error!,
+                        style: const TextStyle(fontSize: 12, color: AppTheme.warning),
+                      ),
+                    ],
+                    if (!ble.isConnected && ble.devices.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 200),
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: ble.devices.length,
+                          separatorBuilder: (_, __) => const Divider(height: 1),
+                          itemBuilder: (_, index) {
+                            final item = ble.devices[index];
+                            return ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.watch),
+                              title: Text(item.name, style: const TextStyle(fontSize: 13)),
+                              subtitle: Text('${item.id} (${item.rssi} dBm)',
+                                  style: const TextStyle(fontSize: 11)),
+                              trailing: ble.isConnecting
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : const Text('Hubungkan',
+                                      style: TextStyle(
+                                          color: AppTheme.primaryLight,
+                                          fontWeight: FontWeight.w600)),
+                              onTap: ble.isConnecting
+                                  ? null
+                                  : () => ref.read(bleWearableProvider.notifier).connect(item),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ble.isConnected
+                          ? OutlinedButton(
+                              onPressed: () =>
+                                  ref.read(bleWearableProvider.notifier).disconnect(),
+                              child: const Text('Putuskan Koneksi'),
+                            )
+                          : ElevatedButton.icon(
+                              onPressed: ble.isScanning
+                                  ? null
+                                  : () => ref.read(bleWearableProvider.notifier).startScan(),
+                              icon: ble.isScanning
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : const Icon(Icons.bluetooth_searching, size: 18),
+                              label: Text(
+                                ble.isScanning ? 'Memindai...' : 'Cari Smartwatch (BLE)',
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 

@@ -12,11 +12,11 @@ Validasi silang menggunakan **Stratified 5-Fold Cross Validation** dengan metrik
 
 * **Parameter Terbaik yang Terpilih:**
   * `criterion`: `gini`
-  * `max_depth`: `3`
-  * `min_samples_split`: `10`
+  * `max_depth`: `4`
+  * `min_samples_split`: `2`
   * `min_samples_leaf`: `1`
-  * `class_weight`: `None`
-* **Rata-rata Skor Cross-Validation (Weighted F1):** `98.64%`
+  * `class_weight`: `balanced`
+* **Rata-rata Skor Cross-Validation (Weighted F1):** `98.28%`
 
 ---
 
@@ -26,22 +26,22 @@ Ukuran data uji: 75 sampel (20% total data, stratified).
 
 | Metrik Evaluasi | Skor (Macro Average) | Skor (Weighted Average) |
 |:---|:---:|:---:|
-| **Accuracy** | **98.67%** | **98.67%** |
-| **Precision** | 98.48% | 98.73% |
-| **Recall** | 83.33% | 98.67% |
-| **F1-Score** | 88.11% | 98.46% |
+| **Accuracy** | **100.00%** | **100.00%** |
+| **Precision** | 100.00% | 100.00% |
+| **Recall** | 100.00% | 100.00% |
+| **F1-Score** | 100.00% | 100.00% |
 
 ### Detail Classification Report per Kelas:
 ```text
               precision    recall  f1-score   support
 
-     Average       0.95      1.00      0.98        21
+     Average       1.00      1.00      1.00        21
         Good       1.00      1.00      1.00        52
-        Poor       1.00      0.50      0.67         2
+        Poor       1.00      1.00      1.00         2
 
-    accuracy                           0.99        75
-   macro avg       0.98      0.83      0.88        75
-weighted avg       0.99      0.99      0.98        75
+    accuracy                           1.00        75
+   macro avg       1.00      1.00      1.00        75
+weighted avg       1.00      1.00      1.00        75
 
 ```
 

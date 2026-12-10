@@ -32,12 +32,14 @@ log = logging.getLogger(__name__)
 
 RUNS_DIR = Path(Config.MODEL_DIR) / "runs"
 PROJECT_SCHEMA_TARGET = "Sleep_Quality_Class"
-PROJECT_CATEGORICAL = ["Gender", "Occupation", "BMI Category", "Sleep Disorder"]
+PROJECT_CATEGORICAL = ["Gender", "BMI Category"]
 PROJECT_NUMERICAL = [
-    "Age", "Sleep Duration", "Physical Activity Level", "Stress Level",
-    "Heart Rate", "Daily Steps", "Systolic_BP", "Diastolic_BP",
+    "Age", "Sleep Duration", "Stress Level", "Heart Rate", "Daily Steps",
 ]
-RAW_HINTS = {"Quality of Sleep", "BMI Category", "Sleep Disorder"}
+RAW_HINTS = {
+    "Quality of Sleep", "Gender", "BMI Category",
+    "Age", "Sleep Duration", "Stress Level", "Heart Rate", "Daily Steps",
+}
 
 
 class TrainingError(Exception):
@@ -62,7 +64,7 @@ def preprocessing_module():
 
 
 # ── upload & preview ──
-def save_upload(file_storage) -> dict:
+def save_upload(file_storage, min_rows: int = 20) -> dict:
     filename = Path(file_storage.filename or "").name
     if not filename.lower().endswith(".csv"):
         raise TrainingError("Hanya file .csv yang diterima.")
@@ -83,9 +85,9 @@ def save_upload(file_storage) -> dict:
         path.unlink(missing_ok=True)
         raise TrainingError(f"CSV tidak dapat dibaca: {exc}") from exc
 
-    if df.empty or len(df) < 20:
+    if df.empty or len(df) < min_rows:
         path.unlink(missing_ok=True)
-        raise TrainingError("Dataset terlalu kecil; minimal 20 baris.")
+        raise TrainingError(f"Dataset terlalu kecil; minimal {min_rows} baris.")
     if len(df) > Config.MAX_UPLOAD_ROWS:
         path.unlink(missing_ok=True)
         raise TrainingError(f"Baris dataset melebihi batas {Config.MAX_UPLOAD_ROWS}.")
@@ -131,7 +133,7 @@ def list_uploads() -> list[dict]:
 
 
 # ── persiapan data ──
-def prepare(df: pd.DataFrame, target_column: str | None) -> dict:
+def prepare(df: pd.DataFrame, target_column: str | None, min_rows: int = 30) -> dict:
     """Kembalikan X, y, daftar fitur, dan status kompatibilitas dengan API prediksi."""
     if RAW_HINTS.issubset(set(df.columns)):
         cleaned = preprocessing_module().clean_dataset(df)
@@ -146,7 +148,8 @@ def prepare(df: pd.DataFrame, target_column: str | None) -> dict:
         if not target_column or target_column not in df.columns:
             raise TrainingError(
                 "Pilih kolom target. Dataset ini tidak memakai skema proyek "
-                "(butuh 'Quality of Sleep', 'BMI Category', 'Sleep Disorder')."
+                "(butuh 'Quality of Sleep', 'Gender', 'BMI Category', 'Age', "
+                "'Sleep Duration', 'Stress Level', 'Heart Rate', 'Daily Steps')."
             )
         cleaned = df.copy()
         target = target_column
@@ -161,12 +164,17 @@ def prepare(df: pd.DataFrame, target_column: str | None) -> dict:
 
     cleaned = cleaned.dropna(subset=[target])
     y = cleaned[target].astype(str)
-    if y.nunique() < 2:
+    if min_rows >= 30 and y.nunique() < 2:
         raise TrainingError("Kolom target harus memiliki minimal 2 kelas.")
-    if len(cleaned) < 30:
-        raise TrainingError("Setelah pembersihan, data tersisa kurang dari 30 baris.")
+    if len(cleaned) < min_rows:
+        raise TrainingError(f"Setelah pembersihan, data tersisa kurang dari {min_rows} baris.")
 
-    X = cleaned[categorical + numerical]
+    X = cleaned[categorical + numerical].copy()
+    for col in categorical:
+        X[col] = X[col].where(X[col].isna(), X[col].astype(str)).astype(object)
+    for col in numerical:
+        X[col] = pd.to_numeric(X[col], errors="coerce")
+
     return {
         "X": X, "y": y, "target": target,
         "categorical": categorical, "numerical": numerical,
@@ -286,7 +294,12 @@ def _balance_training_data(X_train, y_train, strategy: str, random_state: int):
     return x_bal.iloc[shuffled_idx].reset_index(drop=True), y_bal.iloc[shuffled_idx].reset_index(drop=True)
 
 
-def run_training(dataset_id: str, target_column: str | None = None, params: dict | None = None) -> dict:
+def run_training(
+    dataset_id: str,
+    target_column: str | None = None,
+    params: dict | None = None,
+    test_dataset_id: str | None = None,
+) -> dict:
     params = params or {}
     started = time.perf_counter()
     path = dataset_path(dataset_id)
@@ -302,23 +315,48 @@ def run_training(dataset_id: str, target_column: str | None = None, params: dict
     if not 2 <= folds <= 10:
         raise TrainingError("folds harus antara 2 dan 10.")
     balance_strategy = str(params.get("balance_strategy", "undersample")).strip().lower()
+    if balance_strategy not in {"undersample", "oversample", "none"}:
+        raise TrainingError("balance_strategy harus salah satu dari: undersample, oversample, none.")
+
     dataset_distribution_before = {str(k): int(v) for k, v in y.value_counts().sort_index().items()}
 
-    if balance_strategy == "undersample":
-        # Undersampling aman dilakukan sebelum split (hanya membuang data mayoritas, tanpa duplikasi).
-        X, y = _balance_training_data(X, y, "undersample", random_state)
+    test_filename = None
+    if test_dataset_id:
+        test_path = dataset_path(str(test_dataset_id))
+        test_filename = test_path.name.split("_", 1)[-1]
+        test_df = pd.read_csv(test_path)
+        test_prepared = prepare(test_df, target_column, min_rows=1)
+        if (
+            set(prepared["categorical"]) != set(test_prepared["categorical"])
+            or set(prepared["numerical"]) != set(test_prepared["numerical"])
+        ):
+            raise TrainingError(
+                "Kolom fitur dataset testing tidak cocok dengan dataset training."
+            )
+        X_train, y_train = X, y
+        X_test = test_prepared["X"][prepared["categorical"] + prepared["numerical"]]
+        y_test = test_prepared["y"]
+        train_distribution_before = {str(k): int(v) for k, v in y_train.value_counts().sort_index().items()}
+        if balance_strategy in {"undersample", "oversample"}:
+            X_train, y_train = _balance_training_data(X_train, y_train, balance_strategy, random_state)
+        dataset_distribution_after = {str(k): int(v) for k, v in y_train.value_counts().sort_index().items()}
+        test_source = "upload"
+    else:
+        if balance_strategy == "undersample":
+            # Undersampling aman dilakukan sebelum split (hanya membuang data mayoritas, tanpa duplikasi).
+            X, y = _balance_training_data(X, y, "undersample", random_state)
 
-    dataset_distribution_after = {str(k): int(v) for k, v in y.value_counts().sort_index().items()}
+        dataset_distribution_after = {str(k): int(v) for k, v in y.value_counts().sort_index().items()}
 
-    stratify = y if y.value_counts().min() >= 2 else None
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=test_size, random_state=random_state, stratify=stratify
-    )
-    train_distribution_before = {str(k): int(v) for k, v in y_train.value_counts().sort_index().items()}
-    if balance_strategy == "oversample":
-        X_train, y_train = _balance_training_data(X_train, y_train, "oversample", random_state)
-    elif balance_strategy not in {"undersample", "none"}:
-        raise TrainingError("balance_strategy harus salah satu dari: undersample, oversample, none.")
+        stratify = y if y.value_counts().min() >= 2 else None
+        X_train, X_test, y_train, y_test = train_test_split(
+            X, y, test_size=test_size, random_state=random_state, stratify=stratify
+        )
+        train_distribution_before = {str(k): int(v) for k, v in y_train.value_counts().sort_index().items()}
+        if balance_strategy == "oversample":
+            X_train, y_train = _balance_training_data(X_train, y_train, "oversample", random_state)
+        test_source = "split"
+
     train_distribution_after = {str(k): int(v) for k, v in y_train.value_counts().sort_index().items()}
 
     if y_train.value_counts().min() < folds:
@@ -385,7 +423,11 @@ def run_training(dataset_id: str, target_column: str | None = None, params: dict
         "rows": prepared["rows"],
         "classes": labels,
         "feature_ranges": _feature_ranges(X),
-        "split": {"test_size": test_size, "random_state": random_state, "folds": folds,
+        "split": {"test_source": test_source,
+                  "test_dataset_id": test_dataset_id,
+                  "test_dataset_filename": test_filename,
+                  "test_size": None if test_dataset_id else test_size,
+                  "random_state": random_state, "folds": folds,
                   "balance_strategy": balance_strategy,
                   "dataset_distribution_before": dataset_distribution_before,
                   "dataset_distribution_after": dataset_distribution_after,

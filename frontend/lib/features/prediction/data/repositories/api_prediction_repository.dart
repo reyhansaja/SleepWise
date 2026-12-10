@@ -8,11 +8,11 @@ import '../../domain/entities/prediction_input.dart';
 import '../../domain/entities/prediction_result.dart';
 import '../../domain/repositories/prediction_repository.dart';
 
-/// Label kualitas dari backend (Good/Average/Poor) -> teks Indonesia.
+/// Label kualitas dari backend (Good/Average/Poor).
 const _labels = {
-  'Good': 'Kualitas tidur baik',
-  'Average': 'Kualitas tidur cukup',
-  'Poor': 'Perlu perhatian',
+  'Good': 'Good',
+  'Average': 'Average',
+  'Poor': 'Poor',
 };
 
 class ApiPredictionRepository implements PredictionRepository {
@@ -20,30 +20,14 @@ class ApiPredictionRepository implements PredictionRepository {
 
   final http.Client _client;
 
-  /// ponytail: form belum mengumpulkan gender/usia/langkah/tekanan darah, jadi
-  /// dipakai nilai wajar. Tambah field ke PredictionInput + widget saat form
-  /// memang perlu data itu (akurasi model ikut naik).
-  static const _defaults = {
-    'gender': 'Male',
-    'age': 30,
-    'occupation': 'Other',
-    'daily_steps': 8000,
-    'systolic_bp': 120,
-    'diastolic_bp': 80,
-    'sleep_disorder': 'None',
-  };
-
-  static const _bmi = ['Underweight', 'Normal', 'Overweight', 'Obese'];
-  // Indeks widget aktivitas fisik -> menit/hari (skema dataset).
-  static const _activityMinutes = [20, 45, 90];
-
   Map<String, dynamic> payload(PredictionInput input) => {
-        ..._defaults,
+        'gender': input.gender,
+        'age': input.age,
         'sleep_duration': input.sleepDuration,
-        'physical_activity_level': _activityMinutes[input.physicalActivityLevel.clamp(0, 2)],
         'stress_level': input.stressLevel.round().clamp(1, 10),
+        'bmi_category': input.bmiCategory,
         'heart_rate': input.heartRate,
-        'bmi_category': _bmi[input.bmiCategory.clamp(0, 3)],
+        'daily_steps': input.dailySteps,
       };
 
   @override
