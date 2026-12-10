@@ -9,7 +9,8 @@ final userProfileProvider = NotifierProvider<UserProfileNotifier, UserProfile>(
 class UserProfileNotifier extends Notifier<UserProfile> {
   @override
   UserProfile build() {
-    final user = ref.watch(authSessionProvider);
+    ref.watch(authSessionProvider.select((u) => u?.id));
+    final user = ref.read(authSessionProvider);
     if (user == null) return UserProfile.initial();
 
     final emailParts = user.email.split('@');
@@ -18,12 +19,21 @@ class UserProfileNotifier extends Notifier<UserProfile> {
         : 'user';
     final occupation = user.role == 'admin' ? 'Admin' : 'Pengguna';
 
+    // Muat profil lengkap (birth_date, avatar_id, gender, occupation, username) dari database
+    Future.microtask(() => _loadFromDB());
+
     return UserProfile.initial().copyWith(
       fullName: user.namaLengkap.isNotEmpty ? user.namaLengkap : username,
       username: username,
       email: user.email,
       occupation: occupation,
     );
+  }
+
+  Future<void> _loadFromDB() async {
+    try {
+      await fetchProfile();
+    } catch (_) {}
   }
 
   void updateProfile(UserProfile newProfile) {
@@ -52,14 +62,19 @@ class UserProfileNotifier extends Notifier<UserProfile> {
       }
     }
 
+    final serverUsername = (profileData['username'] as String? ?? '').trim();
+    final serverGender = (profileData['gender'] as String? ?? '').trim();
+    final serverOccupation = (profileData['occupation'] as String? ?? '').trim();
+    final serverAvatarId = (profileData['avatar_id'] as String? ?? '').trim();
+
     final fetchedProfile = UserProfile(
       fullName: profileData['nama_lengkap'] as String? ?? user.namaLengkap,
-      username: profileData['username'] as String? ?? '',
+      username: serverUsername.isNotEmpty ? serverUsername : state.username,
       email: profileData['email'] as String? ?? user.email,
-      birthDate: birthDate ?? DateTime.now().subtract(const Duration(days: 365 * 20)),
-      gender: profileData['gender'] as String? ?? 'Laki-laki',
-      occupation: profileData['occupation'] as String? ?? 'Mahasiswa',
-      avatarId: profileData['avatar_id'] as String? ?? 'default-1',
+      birthDate: birthDate ?? state.birthDate,
+      gender: serverGender.isNotEmpty ? serverGender : state.gender,
+      occupation: serverOccupation.isNotEmpty ? serverOccupation : state.occupation,
+      avatarId: serverAvatarId.isNotEmpty ? serverAvatarId : state.avatarId,
     );
 
     state = fetchedProfile;
@@ -79,30 +94,40 @@ class UserProfileNotifier extends Notifier<UserProfile> {
       user.token,
       fullName: state.fullName,
       username: state.username,
+      email: state.email,
       birthDate: birthDateStr,
       gender: state.gender,
       occupation: state.occupation,
       avatarId: state.avatarId,
     );
 
+    final updatedBirthDateStr = updatedData['birth_date'] as String?;
+    DateTime resolvedBirthDate = state.birthDate;
+    if (updatedBirthDateStr != null && updatedBirthDateStr.isNotEmpty) {
+      resolvedBirthDate =
+          DateTime.tryParse(updatedBirthDateStr) ?? state.birthDate;
+    }
+
     // Rebuild state dari data yang dikembalikan server (source of truth)
     final updatedProfile = UserProfile(
       fullName: updatedData['nama_lengkap'] as String? ?? state.fullName,
       username: updatedData['username'] as String? ?? state.username,
-      email: updatedData['email'] as String? ?? user.email,
-      birthDate: state.birthDate,
+      email: updatedData['email'] as String? ?? state.email,
+      birthDate: resolvedBirthDate,
       gender: updatedData['gender'] as String? ?? state.gender,
       occupation: updatedData['occupation'] as String? ?? state.occupation,
       avatarId: updatedData['avatar_id'] as String? ?? state.avatarId,
     );
     state = updatedProfile;
 
-    // Update local session if needed (e.g., if full name changed)
-    if (updatedData['nama_lengkap'] != null) {
+    // Update local session if needed (full name or email changed)
+    final newFullName = updatedData['nama_lengkap'] as String? ?? user.namaLengkap;
+    final newEmail = updatedData['email'] as String? ?? user.email;
+    if (newFullName != user.namaLengkap || newEmail != user.email) {
       final updatedUser = AuthUser(
         id: user.id,
-        namaLengkap: updatedData['nama_lengkap'] as String,
-        email: user.email,
+        namaLengkap: newFullName,
+        email: newEmail,
         role: user.role,
         token: user.token,
       );

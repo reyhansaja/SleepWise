@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/navigation/app_routes.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../auth/data/auth_service.dart';
 import '../../../profile/presentation/providers/user_profile_provider.dart';
 import '../../../profile/presentation/widgets/avatar_picker_sheet.dart';
 import '../../../profile/presentation/widgets/profile_avatar.dart';
@@ -40,10 +41,20 @@ class _NewUserSetupPageState extends ConsumerState<NewUserSetupPage> {
   @override
   void initState() {
     super.initState();
-    // Inisialisasi dengan data default untuk pengguna baru
-    _fullNameController = TextEditingController();
-    _usernameController = TextEditingController();
-    _emailController = TextEditingController();
+    
+    // Ambil data session saat ini (yang baru saja didaftarkan/login)
+    final sessionUser = ref.read(authSessionProvider);
+    final initialName = sessionUser?.namaLengkap ?? '';
+    final initialEmail = sessionUser?.email ?? '';
+    
+    final emailParts = initialEmail.split('@');
+    final initialUsername = emailParts.isNotEmpty && emailParts.first.isNotEmpty 
+        ? emailParts.first 
+        : '';
+
+    _fullNameController = TextEditingController(text: initialName);
+    _usernameController = TextEditingController(text: initialUsername);
+    _emailController = TextEditingController(text: initialEmail);
 
     _birthDate = DateTime.now().subtract(const Duration(days: 365 * 20)); // Default 20 tahun
     _gender = 'Laki-laki';
@@ -134,6 +145,10 @@ class _NewUserSetupPageState extends ConsumerState<NewUserSetupPage> {
     try {
       // Simpan permanen ke database backend
       await ref.read(userProfileProvider.notifier).saveProfile();
+      // Refresh state dari DB supaya Profile Card update
+      try {
+        await ref.read(userProfileProvider.notifier).fetchProfile();
+      } catch (_) {}
       ref.read(onboardingProvider.notifier).completeStep('edit_profile');
     } catch (e) {
       if (mounted) {

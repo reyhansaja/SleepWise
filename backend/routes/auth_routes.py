@@ -409,6 +409,7 @@ def update_profile():
     # Fields allowed to update
     full_name = _clean(payload, "full_name", "nama_lengkap")
     username = _clean(payload, "username")
+    email = _clean(payload, "email").lower()
     birth_date_raw = _clean(payload, "birth_date")
     gender = _clean(payload, "gender", "jenis_kelamin")
     occupation = _clean(payload, "occupation", "pekerjaan")
@@ -417,6 +418,16 @@ def update_profile():
     # Validate required fields
     if not full_name or len(full_name) < 3:
         return _error("nama lengkap minimal 3 karakter", 400)
+
+    if email:
+        if not _EMAIL_RE.match(email):
+            return _error("format email tidak valid", 400)
+        existing = db.query_one(
+            "SELECT id FROM users WHERE email = %s AND id != %s",
+            (email, user["id"]),
+        )
+        if existing:
+            return _error("email sudah digunakan akun lain", 409)
     
     # Parse birth date
     birth_date = None
@@ -442,6 +453,10 @@ def update_profile():
     if username:
         updates.append("username = %s")
         params.append(username)
+
+    if email:
+        updates.append("email = %s")
+        params.append(email)
     
     if birth_date:
         updates.append("birth_date = %s")
@@ -485,12 +500,18 @@ def update_profile():
         return _error("data pengguna tidak ditemukan", 404)
     
     # Format response
+    raw_bd = updated.get("birth_date")
+    birth_date_iso = (
+        raw_bd.isoformat()
+        if hasattr(raw_bd, "isoformat")
+        else (str(raw_bd) if raw_bd else None)
+    )
     profile_data = {
         "id": updated["id"],
         "nama_lengkap": updated["full_name"],
         "email": updated["email"],
         "username": updated.get("username") or "",
-        "birth_date": updated.get("birth_date"),
+        "birth_date": birth_date_iso,
         "gender": updated.get("gender") or "",
         "occupation": updated.get("occupation") or "",
         "avatar_id": updated.get("avatar_id") or "default-1",
@@ -518,12 +539,18 @@ def get_profile():
     if profile is None:
         return _error("profil tidak ditemukan", 404)
     
+    raw_bd = profile.get("birth_date")
+    birth_date_iso = (
+        raw_bd.isoformat()
+        if hasattr(raw_bd, "isoformat")
+        else (str(raw_bd) if raw_bd else None)
+    )
     profile_data = {
         "id": profile["id"],
         "nama_lengkap": profile["full_name"],
         "email": profile["email"],
         "username": profile.get("username") or "",
-        "birth_date": profile.get("birth_date"),
+        "birth_date": birth_date_iso,
         "gender": profile.get("gender") or "",
         "occupation": profile.get("occupation") or "",
         "avatar_id": profile.get("avatar_id") or "default-1",
