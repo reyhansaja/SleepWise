@@ -16,6 +16,7 @@ import 'package:frontend/features/prediction/presentation/widgets/durasi_tidur_w
 import 'package:frontend/features/prediction/presentation/widgets/profil_klinis_widget.dart';
 import 'package:frontend/features/prediction/presentation/widgets/tingkat_stres_widget.dart';
 import 'package:frontend/features/profile/presentation/providers/user_profile_provider.dart';
+import 'package:frontend/features/wearable/presentation/providers/ble_wearable_provider.dart';
 
 class PredictionPage extends ConsumerStatefulWidget {
   const PredictionPage({super.key});
@@ -42,6 +43,11 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
   @override
   void initState() {
     super.initState();
+    final ble = ref.read(bleWearableProvider);
+    if (ble.isConnected) {
+      if (ble.heartRate != null) _detakJantung = ble.heartRate!;
+      if (ble.dailySteps != null) _langkahHarian = ble.dailySteps!.clamp(0, 20000);
+    }
     _glowController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 2),
@@ -59,6 +65,17 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
     final isDarkMode = ref.watch(themeModeProvider);
     final profile = ref.watch(userProfileProvider);
     final usia = profile.age;
+    final ble = ref.watch(bleWearableProvider);
+
+    ref.listen<BleWearableState>(bleWearableProvider, (prev, next) {
+      if (!mounted) return;
+      if (next.heartRate != null && next.heartRate != prev?.heartRate) {
+        setState(() => _detakJantung = next.heartRate!);
+      }
+      if (next.dailySteps != null && next.dailySteps != prev?.dailySteps) {
+        setState(() => _langkahHarian = next.dailySteps!.clamp(0, 20000));
+      }
+    });
 
     return Scaffold(
       body: SafeArea(
@@ -73,6 +90,35 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
                 delegate: SliverChildListDelegate([
                   const SizedBox(height: 12),
                   _buildTitleSection(),
+                  if (ble.isConnected) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: AppTheme.success.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                        border: Border.all(color: AppTheme.success.withValues(alpha: 0.4)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.bluetooth_connected, color: AppTheme.success, size: 16),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Smartwatch terhubung (${ble.deviceName ?? 'BLE'})'
+                              '${ble.heartRate != null ? ' • HR: ${ble.heartRate} bpm' : ''}'
+                              '${ble.dailySteps != null ? ' • Steps: ${ble.dailySteps}' : ''}',
+                              style: const TextStyle(
+                                color: AppTheme.success,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 20),
                   DurasiTidurWidget(
                     value: _durasiTidur,

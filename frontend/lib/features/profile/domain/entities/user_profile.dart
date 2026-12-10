@@ -6,6 +6,7 @@ class UserProfile {
   final String gender;
   final String occupation;
   final String avatarId;
+  final bool isWearableConnected;
 
   const UserProfile({
     required this.fullName,
@@ -15,6 +16,7 @@ class UserProfile {
     required this.gender,
     required this.occupation,
     this.avatarId = 'avatar_1',
+    this.isWearableConnected = false,
   });
 
   factory UserProfile.initial() {
@@ -69,6 +71,7 @@ class UserProfile {
     String? gender,
     String? occupation,
     String? avatarId,
+    bool? isWearableConnected,
   }) {
     return UserProfile(
       fullName: fullName ?? this.fullName,
@@ -78,6 +81,7 @@ class UserProfile {
       gender: gender ?? this.gender,
       occupation: occupation ?? this.occupation,
       avatarId: avatarId ?? this.avatarId,
+      isWearableConnected: isWearableConnected ?? this.isWearableConnected,
     );
   }
 }
