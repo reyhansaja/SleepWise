@@ -15,12 +15,10 @@ flutter run
 ## Prediksi via Backend
 
 Halaman prediksi (`features/prediction/`) memanggil `POST /api/predictions` melalui
-`ApiPredictionRepository`. Form yang ada sekarang hanya mengumpulkan durasi tidur,
-aktivitas fisik, stres, kafein, layar malam, detak jantung, dan BMI; field yang
-dibutuhkan model tapi belum ada inputnya (gender, usia, langkah harian, tekanan
-darah, sleep disorder) dikirim dengan nilai default di
-`api_prediction_repository.dart`. Kartu hasil menampilkan label Good/Average/Poor
-dalam bahasa Indonesia, keyakinan model, dan rekomendasi dari backend.
+`RemotePredictionRepository`. Form mengirim fitur dataset SleepWise, termasuk gender,
+usia, pekerjaan, aktivitas fisik, stres, BMI, detak jantung, langkah harian, dan
+tekanan darah. Kartu hasil menampilkan label kualitas tidur dalam bahasa Indonesia,
+keyakinan model, dan rekomendasi dari backend.
 
 Menambah akurasi: tambah field tersebut ke `PredictionInput` + widget form, lalu
 teruskan lewat `payload()`.

@@ -240,7 +240,11 @@ def _feature_ranges(X) -> dict:
     ranges: dict = {}
     for col in X.columns:
         series = X[col]
-        if str(series.dtype) in {"object", "category"}:
+        if (
+            pd.api.types.is_object_dtype(series.dtype)
+            or isinstance(series.dtype, pd.CategoricalDtype)
+            or pd.api.types.is_string_dtype(series.dtype)
+        ):
             ranges[col] = {"type": "categorical", "values": sorted(map(str, series.dropna().unique()))}
         else:
             ranges[col] = {"type": "numeric", "min": round(float(series.min()), 4),

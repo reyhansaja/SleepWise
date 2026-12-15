@@ -5,7 +5,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/features/auth/data/auth_service.dart' show apiBase;
-import 'package:frontend/features/prediction/data/repositories/api_prediction_repository.dart';
+import 'package:frontend/features/prediction/data/repositories/remote_prediction_repository.dart';
 import 'package:frontend/features/prediction/domain/entities/prediction_input.dart';
 
 Future<bool> _serverUp() async {
@@ -31,51 +31,62 @@ void main() {
       return;
     }
 
-    final repo = ApiPredictionRepository();
+    final repo = RemotePredictionRepository();
     final result = await repo.predict(const PredictionInput(
+      gender: 'Male',
+      age: 45,
+      occupation: 'Engineer',
       sleepDuration: 5,
-      physicalActivityLevel: 0,
+      physicalActivityLevel: 30,
       stressLevel: 9,
-      caffeineServings: 4,
-      nightScreenMinutes: 90,
+      bmiCategory: 'Overweight',
       heartRate: 88,
-      bmiCategory: 2,
+      dailySteps: 3000,
+      systolicBp: 130,
+      diastolicBp: 85,
     ));
 
     expect(result.label, isNotEmpty);
-    expect(result.score, inInclusiveRange(0, 100));
+    expect(result.confidence, inInclusiveRange(0.0, 1.0));
     expect(result.recommendations, isNotEmpty);
 
     final good = await repo.predict(const PredictionInput(
+      gender: 'Female',
+      age: 32,
+      occupation: 'Teacher',
       sleepDuration: 8.5,
-      physicalActivityLevel: 2,
+      physicalActivityLevel: 60,
       stressLevel: 2,
-      caffeineServings: 0,
-      nightScreenMinutes: 10,
+      bmiCategory: 'Normal',
       heartRate: 60,
-      bmiCategory: 1,
+      dailySteps: 9000,
+      systolicBp: 118,
+      diastolicBp: 76,
     ));
     expect(good.label, isNotEmpty);
   }, timeout: const Timeout(Duration(seconds: 60)));
 
-  test('input di luar jangkauan ditolak backend dengan pesan jelas', () async {
+  test('input ekstrem yang masih valid diproses backend', () async {
     if (!up) {
       markTestSkipped('backend tidak aktif di $apiBase');
       return;
     }
 
-    final repo = ApiPredictionRepository();
-    // bmiCategory 9 dipetakan ke 'Obese' (clamp), jadi pakai heart_rate ekstrem
-    // lewat input yang tetap valid: pastikan tidak ada exception jaringan.
+    final repo = RemotePredictionRepository();
     final result = await repo.predict(const PredictionInput(
+      gender: 'Male',
+      age: 45,
+      occupation: 'Engineer',
       sleepDuration: 0,
-      physicalActivityLevel: 1,
+      physicalActivityLevel: 30,
       stressLevel: 1,
-      caffeineServings: 0,
-      nightScreenMinutes: 0,
+      bmiCategory: 'Underweight',
       heartRate: 30,
-      bmiCategory: 0,
+      dailySteps: 3000,
+      systolicBp: 120,
+      diastolicBp: 80,
     ));
-    expect(result.score, inInclusiveRange(0, 100));
+    expect(result.label, isNotEmpty);
+    expect(result.confidence, inInclusiveRange(0.0, 1.0));
   }, timeout: const Timeout(Duration(seconds: 60)));
 }

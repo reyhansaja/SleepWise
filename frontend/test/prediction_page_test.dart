@@ -59,7 +59,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.text('Perlu perhatian'), findsOneWidget);
-    expect(find.text('keyakinan 87%'), findsOneWidget);
+    expect(find.text('87%'), findsOneWidget);
     expect(find.text('Turunkan tingkat stres sebelum tidur.'), findsOneWidget);
     expect(find.text('Tidur minimal 7 jam per malam.'), findsOneWidget);
 
@@ -71,7 +71,7 @@ void main() {
     expect(sent['bmi_category'], 'Normal');
     expect(sent['physical_activity_level'], 45);
     expect(sent.keys, containsAll(<String>[
-      'gender', 'age', 'daily_steps', 'systolic_bp', 'diastolic_bp', 'sleep_disorder',
+      'gender', 'age', 'daily_steps', 'systolic_bp', 'diastolic_bp',
     ]));
   });
 
@@ -89,7 +89,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text("Field 'heart_rate' harus di antara 30 dan 220."), findsOneWidget);
+    expect(find.textContaining("Field 'heart_rate' harus di antara 30 dan 220."), findsOneWidget);
     expect(find.text('Perlu perhatian'), findsNothing);
   });
 }

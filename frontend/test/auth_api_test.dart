@@ -30,17 +30,18 @@ void main() {
     }
     final api = AuthApi();
     final email = 'fe-${DateTime.now().millisecondsSinceEpoch}@sleepwise.test';
+    const password = 'Rahasia123!';
 
-    final user = await api.register('Budi Frontend', email, 'rahasia123');
+    final user = await api.register('Budi Frontend', email, password);
     expect(user.role, 'user');
     expect(user.namaLengkap, 'Budi Frontend');
     expect(user.token, isNotEmpty);
 
-    final logged = await api.login(email, 'rahasia123');
+    final logged = await api.login(email, password);
     expect(logged.email, email);
     expect(logged.id, user.id);
 
     await expectLater(api.login(email, 'salahsekali'), throwsA(isA<AuthException>()));
-    await expectLater(api.register('Budi', email, 'rahasia123'), throwsA(isA<AuthException>()));
+    await expectLater(api.register('Budi', email, password), throwsA(isA<AuthException>()));
   }, timeout: const Timeout(Duration(seconds: 40)));
 }

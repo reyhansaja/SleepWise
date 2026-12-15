@@ -104,7 +104,7 @@ class AuthApiTest(unittest.TestCase):
         )
         # user biasa tidak boleh melihat daftar user
         self.assertEqual(
-            self.client.get("/api/auth/users", headers={"Authorization": f"Bearer {token}"}).status_code, 403
+            self.client.get("/api/admin/users", headers={"Authorization": f"Bearer {token}"}).status_code, 403
         )
 
     def test_6_admin_can_list_users(self):
@@ -116,7 +116,7 @@ class AuthApiTest(unittest.TestCase):
             "/api/auth/login", json={"email": self.admin_email, "kata_sandi": self.sandi}
         ).get_json()["data"]["token"]
 
-        response = self.client.get("/api/auth/users", headers={"Authorization": f"Bearer {token}"})
+        response = self.client.get("/api/admin/users", headers={"Authorization": f"Bearer {token}"})
         self.assertEqual(response.status_code, 200)
         self.assertIn(self.email, {row["email"] for row in response.get_json()["data"]})
 
