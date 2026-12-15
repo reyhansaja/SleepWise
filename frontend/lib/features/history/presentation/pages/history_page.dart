@@ -27,14 +27,12 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
     return records.where((record) {
       final matchesFilter =
           _selectedFilter == 'Semua' ||
-          (_selectedFilter == 'Good Sleep' && record.quality == 'Good') ||
-          record.modelName == _selectedFilter;
+          (_selectedFilter == 'Good Sleep' && record.quality == 'Good');
       final query = _searchQuery.toLowerCase();
       final matchesSearch =
           query.isEmpty ||
           record.date.toLowerCase().contains(query) ||
-          record.quality.toLowerCase().contains(query) ||
-          record.modelName.toLowerCase().contains(query);
+          record.quality.toLowerCase().contains(query);
       return matchesFilter && matchesSearch;
     }).toList();
   }
@@ -63,7 +61,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                       const SizedBox(height: 16),
                       _buildSearchField(),
                       const SizedBox(height: 12),
-                      _buildFilters(records),
+                      _buildFilters(),
                       const SizedBox(height: 14),
                       if (visible.isEmpty)
                         Padding(
@@ -128,22 +126,12 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Riwayat Prediksi SleepWise',
-                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
-              ),
-              SizedBox(height: 5),
-              Text(
                 'Riwayat Prediksi',
                 style: TextStyle(
                   color: colors.onSurface,
                   fontSize: 23,
                   fontWeight: FontWeight.w800,
                 ),
-              ),
-              SizedBox(height: 3),
-              Text(
-                'Arsip evaluasi & analisis cerdas tidurmu',
-                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11),
               ),
             ],
           ),
@@ -236,37 +224,9 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                SizedBox(height: 4),
-                Text(
-                  'Model ML backend •\nData tersimpan di server',
-                  style: TextStyle(
-                    color: colors.onSurfaceVariant,
-                    fontSize: 9,
-                    height: 1.3,
-                  ),
-                ),
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-            decoration: BoxDecoration(
-              color: const Color(0xFF45D5B0).withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(7),
-            ),
-            child: Text(
-              'Server\nOnline',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: colors.brightness == Brightness.dark
-                    ? const Color(0xFF45D5B0)
-                    : const Color(0xFF047857),
-                fontSize: 8,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -302,7 +262,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
       onChanged: (value) => setState(() => _searchQuery = value),
       style: TextStyle(color: colors.onSurface, fontSize: 11),
       decoration: InputDecoration(
-        hintText: 'Cari tanggal, faktor stres, atau model...',
+        hintText: 'Cari tanggal atau kualitas tidur...',
         hintStyle: TextStyle(color: colors.onSurfaceVariant, fontSize: 10),
         prefixIcon: Icon(
           Icons.search_rounded,
@@ -324,13 +284,9 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
     );
   }
 
-  Widget _buildFilters(List<SleepRecord> records) {
+  Widget _buildFilters() {
     final colors = Theme.of(context).colorScheme;
-    final filters = <String>{
-      'Semua',
-      'Good Sleep',
-      for (final r in records) r.modelName,
-    }.toList();
+    final filters = <String>['Semua', 'Good Sleep'];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -454,7 +410,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                     const SizedBox(width: 5),
                     Flexible(
                       child: Text(
-                        '${record.userNama} • ${record.modelName}',
+                        record.userNama,
                         style: TextStyle(
                           color: qualityColor,
                           fontSize: 8,
@@ -467,7 +423,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                 ),
               ),
               TextButton(
-                onPressed: () {},
+                onPressed: () => _showRecordDetails(record),
                 style: TextButton.styleFrom(
                   foregroundColor: colors.primary,
                   padding: const EdgeInsets.symmetric(horizontal: 7),
@@ -480,6 +436,120 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showRecordDetails(SleepRecord record) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final colors = Theme.of(dialogContext).colorScheme;
+        final statusColor = _qualityColor(_qualityLabel(record.quality));
+
+        return AlertDialog(
+          title: const Text('Detail Riwayat Tidur'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Kualitas tidur',
+                        style: TextStyle(
+                          color: colors.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _qualityLabel(record.quality),
+                        style: TextStyle(
+                          color: statusColor,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _detailRow(
+                  Icons.calendar_today_rounded,
+                  'Waktu prediksi',
+                  record.date.isEmpty ? '-' : record.date,
+                ),
+                _detailRow(
+                  Icons.access_time_rounded,
+                  'Durasi tidur',
+                  '${record.duration.toStringAsFixed(1)} jam',
+                ),
+                _detailRow(
+                  Icons.psychology_outlined,
+                  'Tingkat stres',
+                  '${record.stressLevel}/10',
+                ),
+                _detailRow(
+                  Icons.favorite_border_rounded,
+                  'Detak jantung',
+                  '${record.heartRate} bpm',
+                ),
+                _detailRow(
+                  Icons.person_outline_rounded,
+                  'Pengguna',
+                  record.userNama,
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Tutup'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _detailRow(IconData icon, String label, String value) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          Icon(icon, color: colors.primary, size: 18),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                color: colors.onSurface,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ],
       ),
