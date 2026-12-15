@@ -93,58 +93,67 @@ class TingkatStresWidget extends StatelessWidget {
   Widget _buildSlider() {
     return Column(
       children: [
-        // Custom gradient track
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final colors = Theme.of(context).colorScheme;
-            final fraction = value / 10;
-            return Stack(
-              children: [
-                Container(
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: colors.outlineVariant,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-                Container(
-                  height: 6,
-                  width: constraints.maxWidth * fraction,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        AppTheme.accent,
-                        AppTheme.warning,
-                        AppTheme.error,
-                      ],
-                      stops: const [0.0, 0.5, 1.0],
-                    ),
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-        SliderTheme(
-          data: SliderThemeData(
-            activeTrackColor: Colors.transparent,
-            inactiveTrackColor: Colors.transparent,
-            thumbColor: _statusColor,
-            thumbShape: const RoundSliderThumbShape(
-              enabledThumbRadius: 10,
-              elevation: 4,
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final colors = Theme.of(context).colorScheme;
+                  final fraction = (value - 1) / (10 - 1);
+                  return Stack(
+                    children: [
+                      Container(
+                        key: const Key('stress-level-track'),
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: colors.outlineVariant,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                      Container(
+                        height: 6,
+                        width: constraints.maxWidth * fraction,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              AppTheme.accent,
+                              AppTheme.warning,
+                              AppTheme.error,
+                            ],
+                            stops: const [0.0, 0.5, 1.0],
+                          ),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
-            overlayColor: _statusColor.withValues(alpha: 0.2),
-            trackHeight: 0,
-          ),
-          child: Slider(
-            value: value,
-            min: 1,
-            max: 10,
-            divisions: 9,
-            onChanged: onChanged,
-          ),
+            SliderTheme(
+              data: SliderThemeData(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                activeTrackColor: Colors.transparent,
+                inactiveTrackColor: Colors.transparent,
+                thumbColor: _statusColor,
+                thumbShape: const RoundSliderThumbShape(
+                  enabledThumbRadius: 10,
+                  elevation: 4,
+                ),
+                overlayColor: _statusColor.withValues(alpha: 0.2),
+                trackHeight: 0,
+              ),
+              child: Slider(
+                value: value,
+                min: 1,
+                max: 10,
+                divisions: 9,
+                onChanged: onChanged,
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -153,22 +162,33 @@ class TingkatStresWidget extends StatelessWidget {
   Widget _buildLabels(BuildContext context) {
     final labelColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          '1 (Tenang)',
-          style: TextStyle(color: labelColor, fontSize: 11),
-        ),
-        Text(
-          '5 (Moderat)',
-          style: TextStyle(color: labelColor, fontSize: 11),
-        ),
-        Text(
-          '10 (Sangat Stres)',
-          style: TextStyle(color: labelColor, fontSize: 11),
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '1 (Tenang)',
+              textAlign: TextAlign.left,
+              style: TextStyle(color: labelColor, fontSize: 11),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              '5 (Moderat)',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: labelColor, fontSize: 11),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              '10 (Sangat Stres)',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: labelColor, fontSize: 11),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

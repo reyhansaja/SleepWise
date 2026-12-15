@@ -56,10 +56,7 @@ class DurasiTidurWidget extends StatelessWidget {
             ),
             TextSpan(
               text: ' Jam',
-              style: TextStyle(
-                color: colors.onSurfaceVariant,
-                fontSize: 12,
-              ),
+              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
             ),
           ],
         ),
@@ -73,35 +70,50 @@ class DurasiTidurWidget extends StatelessWidget {
     return Column(
       children: [
         Stack(
-          clipBehavior: Clip.none,
+          alignment: Alignment.center,
           children: [
-            // Track background
-            Container(
-              height: 6,
-              decoration: BoxDecoration(
-                color: colors.outlineVariant,
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-            // Ideal zone indicator
-            Positioned.fill(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final totalWidth = constraints.maxWidth;
                   final startFraction = (7 - 3) / (12 - 3);
                   final endFraction = (8 - 3) / (12 - 3);
+                  final fraction = (value - 3) / (12 - 3);
                   return Stack(
                     children: [
-                      Positioned(
-                        left: totalWidth * startFraction,
-                        width: totalWidth * (endFraction - startFraction),
-                        top: 0,
-                        bottom: 0,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: AppTheme.accent.withValues(alpha: 0.3),
-                            borderRadius: BorderRadius.circular(3),
-                          ),
+                      Container(
+                        key: const Key('sleep-duration-track'),
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: colors.outlineVariant,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: Stack(
+                          children: [
+                            Positioned(
+                              left: totalWidth * startFraction,
+                              width: totalWidth * (endFraction - startFraction),
+                              top: 0,
+                              bottom: 0,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: AppTheme.accent.withValues(alpha: 0.3),
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        height: 6,
+                        width: totalWidth * fraction,
+                        decoration: BoxDecoration(
+                          gradient: AppTheme.sliderGradient,
+                          borderRadius: BorderRadius.circular(3),
                         ),
                       ),
                     ],
@@ -109,57 +121,45 @@ class DurasiTidurWidget extends StatelessWidget {
                 },
               ),
             ),
-            // Active track
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final fraction = (value - 3) / (12 - 3);
-                return Container(
-                  height: 6,
-                  width: constraints.maxWidth * fraction,
-                  decoration: BoxDecoration(
-                    gradient: AppTheme.sliderGradient,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                );
-              },
+            SliderTheme(
+              data: SliderThemeData(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                activeTrackColor: Colors.transparent,
+                inactiveTrackColor: Colors.transparent,
+                thumbColor: AppTheme.primaryLight,
+                thumbShape: const RoundSliderThumbShape(
+                  enabledThumbRadius: 10,
+                  elevation: 4,
+                ),
+                overlayColor: AppTheme.primary.withValues(alpha: 0.2),
+                trackHeight: 0,
+              ),
+              child: Slider(
+                value: value,
+                min: 3,
+                max: 12,
+                divisions: 18,
+                onChanged: onChanged,
+              ),
             ),
           ],
         ),
-        const SizedBox(height: 4),
-        SliderTheme(
-          data: SliderThemeData(
-            activeTrackColor: Colors.transparent,
-            inactiveTrackColor: Colors.transparent,
-            thumbColor: AppTheme.primaryLight,
-            thumbShape: const RoundSliderThumbShape(
-              enabledThumbRadius: 10,
-              elevation: 4,
-            ),
-            overlayColor: AppTheme.primary.withValues(alpha: 0.2),
-            trackHeight: 0,
-          ),
-          child: Slider(
-            value: value,
-            min: 3,
-            max: 12,
-            divisions: 18,
-            onChanged: onChanged,
-          ),
-        ),
-        // Ideal zone label
-        Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: AppTheme.accent.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-            ),
-            child: Text(
-              '🟢 Zona Ideal: 7 - 8 Jam',
-              style: TextStyle(
-                color: AppTheme.accent,
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppTheme.accent.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+              ),
+              child: Text(
+                '🟢 Zona Ideal: 7 - 8 Jam',
+                style: TextStyle(
+                  color: AppTheme.accent,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ),
@@ -171,18 +171,15 @@ class DurasiTidurWidget extends StatelessWidget {
   Widget _buildLabels(BuildContext context) {
     final labelColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          '3 Jam',
-          style: TextStyle(color: labelColor, fontSize: 11),
-        ),
-        Text(
-          '12 Jam',
-          style: TextStyle(color: labelColor, fontSize: 11),
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text('3 Jam', style: TextStyle(color: labelColor, fontSize: 11)),
+          Text('12 Jam', style: TextStyle(color: labelColor, fontSize: 11)),
+        ],
+      ),
     );
   }
 }
