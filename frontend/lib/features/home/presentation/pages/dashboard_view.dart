@@ -4,10 +4,10 @@ import 'package:frontend/core/navigation/app_routes.dart';
 import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/theme/theme_provider.dart';
 import 'package:frontend/core/widgets/sleepwise_logo.dart';
-import '../../../notifications/domain/entities/app_notification.dart';
-import '../../../notifications/presentation/providers/notification_provider.dart';
 import '../../../history/domain/entities/sleep_record.dart';
 import '../../../history/presentation/pages/history_page.dart';
+import '../../../notifications/domain/entities/app_notification.dart';
+import '../../../notifications/presentation/providers/notification_provider.dart';
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../../onboarding/presentation/widgets/onboarding_checklist_card.dart';
 import '../../../profile/presentation/providers/user_profile_provider.dart';
@@ -16,11 +16,24 @@ import '../../../statistics/domain/entities/sleep_stats.dart';
 
 const _mint = Color(0xFF43DFAE);
 const _orange = Color(0xFFFFB34D);
+const _coral = Color(0xFFFF7A8A);
+const _periwinkle = Color(0xFF8E9BFF);
 
 Color _surfaceColor(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
-    ? const Color(0xFF192238)
-    : Theme.of(context).colorScheme.surface;
+        ? const Color(0xFF171F33)
+        : Theme.of(context).colorScheme.surface;
+
+List<BoxShadow> _cardShadow(BuildContext context, {Color? tint}) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  return [
+    BoxShadow(
+      color: (tint ?? Colors.black).withValues(alpha: isDark ? 0.16 : 0.06),
+      blurRadius: isDark ? 16 : 18,
+      offset: const Offset(0, 6),
+    ),
+  ];
+}
 
 // Halaman utama menyimpan tab yang dipilih dan menyusun konten yang bisa digulir.
 class DashboardView extends StatefulWidget {
@@ -50,14 +63,13 @@ class _DashboardViewState extends State<DashboardView> {
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final contentWidth = constraints.maxWidth > 520
-                      ? 520.0
-                      : constraints.maxWidth;
+                  final contentWidth =
+                      constraints.maxWidth > 520 ? 520.0 : constraints.maxWidth;
                   return Center(
                     child: SizedBox(
                       width: contentWidth,
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+                        padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
                         child: _DashboardContent(
                           onProfileTap: () {
                             if (widget.onTabSelected != null) {
@@ -121,40 +133,79 @@ class _DashboardContent extends ConsumerWidget {
       children: [
         _DashboardHeader(onProfileTap: onProfileTap),
         const SizedBox(height: 18),
-        Text(
-          _formattedToday(),
-          style: TextStyle(
-            color: colors.onSurfaceVariant,
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.1,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                _formattedToday(),
+                style: TextStyle(
+                  color: colors.onSurfaceVariant,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.1,
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFF5252).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: const Color(0xFFFF5252).withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.local_fire_department_rounded,
+                    color: Color(0xFFFF5252),
+                    size: 13,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    '${stats.currentStreak} Hari Streak',
+                    style: const TextStyle(
+                      color: Color(0xFFFF5252),
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Text(
           '$greeting, $firstName! ✨',
           style: TextStyle(
             color: colors.onSurface,
-            fontSize: 29,
-            height: 1.1,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.8,
+            fontSize: 28,
+            height: 1.12,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.7,
           ),
         ),
         const SizedBox(height: 6),
         Text(
           subtitle,
-          style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
+          style: TextStyle(
+            color: colors.onSurfaceVariant,
+            fontSize: 13,
+            height: 1.35,
+          ),
         ),
         const SizedBox(height: 16),
         const _ActiveNotificationBanner(),
-        const SizedBox(height: 16),
         if (!ref.watch(onboardingProvider).isDismissed &&
             !ref.watch(onboardingProvider).isAllCompleted) ...[
           OnboardingChecklistCard(onTabSelected: onTabSelected),
           const SizedBox(height: 16),
         ],
         _PredictionBanner(
+          latest: latest,
           onTap: () {
             if (onTabSelected != null) {
               onTabSelected!(1);
@@ -163,7 +214,7 @@ class _DashboardContent extends ConsumerWidget {
             }
           },
         ),
-        const SizedBox(height: 26),
+        const SizedBox(height: 24),
         _StatisticsSection(
           stats: stats,
           onDetailTap: () {
@@ -195,7 +246,7 @@ class _DashboardHeader extends ConsumerWidget {
 
     return Row(
       children: [
-        const SleepWiseLogo(size: 36, borderRadius: 12),
+        const SleepWiseLogo(size: 38, borderRadius: 12),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -207,44 +258,69 @@ class _DashboardHeader extends ConsumerWidget {
                   color: colors.onSurface,
                   fontSize: 18,
                   height: 1.05,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Text(
-                'Dashboard',
+                'Pemantau Kualitas Tidur',
                 style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11),
               ),
             ],
           ),
         ),
-        IconButton(
-          tooltip: 'Ganti Tema',
-          onPressed: () {
-            ref.read(themeModeProvider.notifier).toggle();
-          },
-          icon: Icon(
-            isDarkMode ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
-            color: isDarkMode ? const Color(0xFF60A5FA) : Colors.amber,
+        Container(
+          decoration: BoxDecoration(
+            color: _surfaceColor(context),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: colors.outline.withValues(alpha: 0.16),
+            ),
+          ),
+          child: IconButton(
+            tooltip: 'Ganti Tema',
+            constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+            padding: EdgeInsets.zero,
+            onPressed: () {
+              ref.read(themeModeProvider.notifier).toggle();
+            },
+            icon: Icon(
+              isDarkMode ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+              size: 19,
+              color: isDarkMode ? const Color(0xFF60A5FA) : Colors.amber,
+            ),
           ),
         ),
+        const SizedBox(width: 8),
         Consumer(
           builder: (context, ref, _) {
             final unreadCount = ref.watch(unreadNotificationsCountProvider);
             return Stack(
               clipBehavior: Clip.none,
               children: [
-                IconButton(
-                  tooltip: 'Notifikasi',
-                  icon: const Icon(Icons.notifications_outlined),
-                  onPressed: () {
-                    Navigator.pushNamed(context, AppRoutes.notifications);
-                  },
+                Container(
+                  decoration: BoxDecoration(
+                    color: _surfaceColor(context),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: colors.outline.withValues(alpha: 0.16),
+                    ),
+                  ),
+                  child: IconButton(
+                    tooltip: 'Notifikasi',
+                    constraints:
+                        const BoxConstraints(minWidth: 38, minHeight: 38),
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(Icons.notifications_outlined, size: 20),
+                    onPressed: () {
+                      Navigator.pushNamed(context, AppRoutes.notifications);
+                    },
+                  ),
                 ),
                 if (unreadCount > 0)
                   Positioned(
-                    right: 6,
-                    top: 6,
+                    right: -3,
+                    top: -3,
                     child: Container(
                       padding: const EdgeInsets.all(4),
                       decoration: const BoxDecoration(
@@ -252,8 +328,8 @@ class _DashboardHeader extends ConsumerWidget {
                         shape: BoxShape.circle,
                       ),
                       constraints: const BoxConstraints(
-                        minWidth: 16,
-                        minHeight: 16,
+                        minWidth: 17,
+                        minHeight: 17,
                       ),
                       child: Text(
                         '$unreadCount',
@@ -270,16 +346,22 @@ class _DashboardHeader extends ConsumerWidget {
             );
           },
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 10),
         GestureDetector(
           onTap: onProfileTap,
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
-            child: ProfileAvatar(
-              avatarId: profile.avatarId,
-              radius: 20,
-              showBorder: true,
-              borderColor: colors.outline,
+            child: Container(
+              padding: const EdgeInsets.all(2),
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: AppTheme.primaryGradient,
+              ),
+              child: ProfileAvatar(
+                avatarId: profile.avatarId,
+                radius: 19,
+                showBorder: false,
+              ),
             ),
           ),
         ),
@@ -325,23 +407,37 @@ class _ActiveNotificationBanner extends ConsumerWidget {
     }
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1B2338) : const Color(0xFFEFF4FF),
-        borderRadius: BorderRadius.circular(18),
+        gradient: LinearGradient(
+          colors: isDark
+              ? [
+                  accentColor.withValues(alpha: 0.14),
+                  const Color(0xFF171F33),
+                ]
+              : [
+                  accentColor.withValues(alpha: 0.12),
+                  Colors.white,
+                ],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: accentColor.withValues(alpha: 0.35),
           width: 1.2,
         ),
+        boxShadow: _cardShadow(context, tint: accentColor),
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            width: 38,
+            height: 38,
             decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: 0.15),
-              shape: BoxShape.circle,
+              color: accentColor.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(iconData, color: accentColor, size: 20),
           ),
@@ -352,13 +448,17 @@ class _ActiveNotificationBanner extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Text(
-                      activeNotif.categoryLabel.toUpperCase(),
-                      style: TextStyle(
-                        color: accentColor,
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.6,
+                    Flexible(
+                      child: Text(
+                        activeNotif.categoryLabel.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: accentColor,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 6),
@@ -371,7 +471,7 @@ class _ActiveNotificationBanner extends ConsumerWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
                   activeNotif.message,
                   maxLines: 2,
@@ -380,7 +480,7 @@ class _ActiveNotificationBanner extends ConsumerWidget {
                     color: colors.onSurface,
                     fontSize: 11.5,
                     fontWeight: FontWeight.w500,
-                    height: 1.3,
+                    height: 1.35,
                   ),
                 ),
               ],
@@ -391,12 +491,12 @@ class _ActiveNotificationBanner extends ConsumerWidget {
             onTap: () {
               Navigator.pushNamed(context, AppRoutes.notifications);
             },
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(10),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
               decoration: BoxDecoration(
-                color: accentColor.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(8),
+                color: accentColor.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
                 'Lihat',
@@ -414,82 +514,190 @@ class _ActiveNotificationBanner extends ConsumerWidget {
   }
 }
 
-// Banner ungu menonjolkan aksi untuk melihat prediksi tidur harian.
+// Hero Card utama untuk mengevaluasi dan memprediksi kualitas tidur harian.
 class _PredictionBanner extends StatelessWidget {
-  const _PredictionBanner({this.onTap});
+  const _PredictionBanner({this.latest, this.onTap});
 
+  final SleepRecord? latest;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final statusBadgeText = switch (latest?.quality) {
+      'Good' => 'Terakhir: Baik • ${latest!.duration.toStringAsFixed(1)} Jam',
+      'Average' =>
+        'Terakhir: Cukup • ${latest!.duration.toStringAsFixed(1)} Jam',
+      'Poor' => 'Terakhir: Kurang • ${latest!.duration.toStringAsFixed(1)} Jam',
+      _ => 'Evaluasi Tidur Harian',
+    };
+
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          gradient: const LinearGradient(
-            colors: [Color(0xFF8588FF), Color(0xFF494DB9)],
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Color(0xFF7B61FF),
+                Color(0xFF5A45E8),
+                Color(0xFF3E34B8),
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Color(0x4D5343D6),
+                blurRadius: 22,
+                offset: Offset(0, 10),
+              ),
+            ],
           ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x403D43B5),
-              blurRadius: 18,
-              offset: Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: const BoxDecoration(
-                color: Color(0x33777BF0),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.auto_awesome,
-                color: Color(0xFF171E67),
-                size: 25,
-              ),
-            ),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Text(
-                'Prediksi Hari Ini',
-                style: TextStyle(
-                  color: Color(0xFF171E67),
-                  fontSize: 18,
-                  height: 1.1,
-                  fontWeight: FontWeight.w800,
+          child: Stack(
+            children: [
+              // Aksen lingkaran cahaya dekoratif di sudut kanan
+              Positioned(
+                right: -28,
+                top: -32,
+                child: Container(
+                  width: 132,
+                  height: 132,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.08),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 6),
-            Container(
-              width: 36,
-              height: 36,
-              decoration: const BoxDecoration(
-                color: Color(0x33777BF0),
-                shape: BoxShape.circle,
+              Positioned(
+                right: 26,
+                bottom: -44,
+                child: Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: _mint.withValues(alpha: 0.14),
+                  ),
+                ),
               ),
-              child: const Icon(
-                Icons.arrow_forward_rounded,
-                color: Color(0xFF252B80),
-                size: 20,
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.22),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.nights_stay_rounded,
+                                color: _mint,
+                                size: 13,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                statusBadgeText,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Spacer(),
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.auto_awesome_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Prediksi Kualitas Tidur',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        height: 1.15,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      'Analisis durasi, stres, dan detak jantung untuk mengetahui kualitas istirahatmu.',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.84),
+                        fontSize: 12,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Mulai Prediksi Hari Ini',
+                            style: TextStyle(
+                              color: Color(0xFF3E34B8),
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          SizedBox(width: 6),
+                          Icon(
+                            Icons.arrow_forward_rounded,
+                            color: Color(0xFF3E34B8),
+                            size: 16,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-// Bagian statistik disusun dua kolom supaya tetap nyaman dibaca di ponsel.
+// Bagian statistik disusun dalam grid 2x2 simetris agar tinggi kartu selalu sejajar.
 class _StatisticsSection extends StatelessWidget {
   const _StatisticsSection({required this.stats, this.onDetailTap});
 
@@ -502,6 +710,20 @@ class _StatisticsSection extends StatelessWidget {
     final hasData = stats.total > 0;
     final avgDurText = hasData ? stats.avgDuration.toStringAsFixed(1) : '0.0';
     final avgStressText = hasData ? stats.avgStress.toStringAsFixed(1) : '0.0';
+
+    final durationStatus = !hasData
+        ? 'Belum ada data'
+        : stats.avgDuration >= 7.0 && stats.avgDuration <= 8.5
+            ? 'Durasi Optimal'
+            : stats.avgDuration < 7.0
+                ? 'Perlu Ditambah'
+                : 'Tidur Panjang';
+    final durationColor = !hasData
+        ? colors.onSurfaceVariant
+        : stats.avgDuration >= 7.0 && stats.avgDuration <= 8.5
+            ? _mint
+            : _periwinkle;
+
     final stressCategory = !hasData
         ? 'Belum ada data'
         : stats.avgStress <= 4
@@ -515,7 +737,7 @@ class _StatisticsSection extends StatelessWidget {
             ? _mint
             : stats.avgStress <= 7
                 ? _orange
-                : const Color(0xFFFF8F8F);
+                : _coral;
 
     return Column(
       children: [
@@ -527,83 +749,240 @@ class _StatisticsSection extends StatelessWidget {
                 style: TextStyle(
                   color: colors.onSurface,
                   fontSize: 18,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
                 ),
               ),
             ),
-            TextButton(
-              onPressed: onDetailTap,
-              style: TextButton.styleFrom(
-                foregroundColor: colors.primary,
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(0, 32),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              child: const Text(
-                'Lihat detail ›',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+            InkWell(
+              onTap: onDetailTap,
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: colors.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Lihat detail',
+                      style: TextStyle(
+                        color: colors.primary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 15,
+                      color: colors.primary,
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 4),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                children: [
-                  _StatCard(
-                    title: 'Rata-rata Durasi',
-                    icon: Icons.schedule_rounded,
-                    iconColor: const Color(0xFFB8C3FF),
-                    value: avgDurText,
-                    unit: 'Jam',
-                    footer: hasData ? 'Dari ${stats.total} evaluasi' : 'Belum ada data',
-                    footerColor: _mint,
-                  ),
-                  const SizedBox(height: 12),
-                  _StatCard(
-                    title: 'Rerata Stres',
-                    icon: Icons.monitor_heart_rounded,
-                    iconColor: _orange,
-                    value: avgStressText,
-                    unit: '/10',
-                    footer: stressCategory,
-                    footerColor: stressColor,
-                    footerIsTag: true,
-                  ),
-                ],
+        const SizedBox(height: 12),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _DurationStatCard(
+                  value: avgDurText,
+                  rawDuration: stats.avgDuration,
+                  hasData: hasData,
+                  statusText: durationStatus,
+                  accentColor: durationColor,
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                children: [
-                  _TotalPredictionCard(
-                    total: stats.total,
-                    hasData: hasData,
-                  ),
-                  const SizedBox(height: 12),
-                  _DistributionCard(stats: stats),
-                ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: _TotalPredictionCard(
+                  total: stats.total,
+                  streakDays: stats.currentStreak,
+                  hasData: hasData,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _StressStatCard(
+                  value: avgStressText,
+                  rawStress: stats.avgStress,
+                  hasData: hasData,
+                  statusText: stressCategory,
+                  accentColor: stressColor,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _DistributionCard(stats: stats),
+              ),
+            ],
+          ),
         ),
       ],
     );
   }
 }
 
-// Kartu khusus Total Prediksi dengan gradasi halus, border aksen, dan badge status.
+// Kartu 1: Rata-rata Durasi Tidur dengan mini bar target 8 jam.
+class _DurationStatCard extends StatelessWidget {
+  const _DurationStatCard({
+    required this.value,
+    required this.rawDuration,
+    required this.hasData,
+    required this.statusText,
+    required this.accentColor,
+  });
+
+  final String value;
+  final double rawDuration;
+  final bool hasData;
+  final String statusText;
+  final Color accentColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDarkMode = colors.brightness == Brightness.dark;
+    final progress = hasData ? (rawDuration / 9.0).clamp(0.08, 1.0) : 0.0;
+
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          colors: isDarkMode
+              ? const [Color(0xFF1A243D), Color(0xFF151C2F)]
+              : [const Color(0xFFF3F5FF), colors.surface],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        border: Border.all(
+          color: _periwinkle.withValues(alpha: isDarkMode ? 0.25 : 0.3),
+          width: 1.1,
+        ),
+        boxShadow: _cardShadow(context, tint: _periwinkle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Rata-rata Durasi',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: _periwinkle.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.bedtime_rounded,
+                  color: _periwinkle,
+                  size: 16,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                value,
+                style: TextStyle(
+                  color: colors.onSurface,
+                  fontSize: 28,
+                  height: 1,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(
+                  'Jam',
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 5,
+              backgroundColor:
+                  colors.surfaceContainerHighest.withValues(alpha: 0.55),
+              valueColor: AlwaysStoppedAnimation<Color>(accentColor),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+            decoration: BoxDecoration(
+              color: accentColor.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              statusText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: accentColor,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Kartu 2: Total Prediksi dengan gradasi mint, counter sesi, dan status streak.
 class _TotalPredictionCard extends StatelessWidget {
   const _TotalPredictionCard({
     required this.total,
+    required this.streakDays,
     required this.hasData,
   });
 
   final int total;
+  final int streakDays;
   final bool hasData;
 
   @override
@@ -612,32 +991,25 @@ class _TotalPredictionCard extends StatelessWidget {
     final isDarkMode = colors.brightness == Brightness.dark;
 
     return Container(
-      width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 118),
-      padding: const EdgeInsets.fromLTRB(15, 14, 14, 14),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(24),
         gradient: LinearGradient(
           colors: isDarkMode
-              ? const [Color(0xFF1B2B3A), Color(0xFF172136)]
-              : [const Color(0xFFF0FDF9), colors.surface],
+              ? const [Color(0xFF172B3A), Color(0xFF151E31)]
+              : [const Color(0xFFECFDF7), colors.surface],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         border: Border.all(
           color: _mint.withValues(alpha: isDarkMode ? 0.28 : 0.35),
-          width: 1.2,
+          width: 1.1,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: _mint.withValues(alpha: isDarkMode ? 0.06 : 0.08),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        boxShadow: _cardShadow(context, tint: _mint),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Row(
             children: [
@@ -663,12 +1035,12 @@ class _TotalPredictionCard extends StatelessWidget {
                 child: const Icon(
                   Icons.insights_rounded,
                   color: _mint,
-                  size: 17,
+                  size: 16,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -676,7 +1048,7 @@ class _TotalPredictionCard extends StatelessWidget {
                 '$total',
                 style: TextStyle(
                   color: colors.onSurface,
-                  fontSize: 30,
+                  fontSize: 28,
                   height: 1,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.5,
@@ -684,7 +1056,7 @@ class _TotalPredictionCard extends StatelessWidget {
               ),
               const SizedBox(width: 5),
               Padding(
-                padding: const EdgeInsets.only(bottom: 3),
+                padding: const EdgeInsets.only(bottom: 2),
                 child: Text(
                   'Sesi',
                   style: TextStyle(
@@ -697,13 +1069,40 @@ class _TotalPredictionCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
+          Row(
+            children: [
+              Icon(
+                Icons.local_fire_department_rounded,
+                size: 13,
+                color: streakDays > 0
+                    ? const Color(0xFFFF5252)
+                    : colors.onSurfaceVariant,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  streakDays > 0
+                      ? 'Streak $streakDays hari aktif'
+                      : 'Siap mulai streak',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
             decoration: BoxDecoration(
               color: hasData
                   ? _mint.withValues(alpha: 0.15)
                   : colors.surfaceContainerHighest.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -712,7 +1111,7 @@ class _TotalPredictionCard extends StatelessWidget {
                   hasData
                       ? Icons.check_circle_rounded
                       : Icons.hourglass_empty_rounded,
-                  size: 12,
+                  size: 11,
                   color: hasData ? _mint : colors.onSurfaceVariant,
                 ),
                 const SizedBox(width: 4),
@@ -724,7 +1123,7 @@ class _TotalPredictionCard extends StatelessWidget {
                     style: TextStyle(
                       color: hasData ? _mint : colors.onSurfaceVariant,
                       fontSize: 10,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -737,73 +1136,85 @@ class _TotalPredictionCard extends StatelessWidget {
   }
 }
 
-// Kartu statistik serbaguna untuk angka, keterangan, dan ikon ringkas.
-class _StatCard extends StatelessWidget {
-  const _StatCard({
-    required this.title,
-    required this.icon,
-    required this.iconColor,
+// Kartu 3: Rerata Tingkat Stres dengan indikator level 10 segmen.
+class _StressStatCard extends StatelessWidget {
+  const _StressStatCard({
     required this.value,
-    required this.unit,
-    required this.footer,
-    required this.footerColor,
-    this.footerIsTag = false,
+    required this.rawStress,
+    required this.hasData,
+    required this.statusText,
+    required this.accentColor,
   });
 
-  final String title;
-  final IconData icon;
-  final Color iconColor;
   final String value;
-  final String unit;
-  final String footer;
-  final Color footerColor;
-  final bool footerIsTag;
+  final double rawStress;
+  final bool hasData;
+  final String statusText;
+  final Color accentColor;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isDarkMode = colors.brightness == Brightness.dark;
+    final activeBars = hasData ? rawStress.round().clamp(1, 10) : 0;
 
     return Container(
-      width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 118),
-      padding: const EdgeInsets.fromLTRB(15, 14, 14, 14),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: _surfaceColor(context),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: colors.outline.withValues(alpha: 0.16),
-          width: 1,
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          colors: isDarkMode
+              ? [
+                  accentColor.withValues(alpha: 0.10),
+                  const Color(0xFF151C2F),
+                ]
+              : [
+                  accentColor.withValues(alpha: 0.08),
+                  colors.surface,
+                ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
+        border: Border.all(
+          color: accentColor.withValues(alpha: isDarkMode ? 0.26 : 0.3),
+          width: 1.1,
+        ),
+        boxShadow: _cardShadow(context, tint: accentColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Row(
             children: [
               Expanded(
                 child: Text(
-                  title,
+                  'Rerata Stres',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: colors.onSurfaceVariant,
                     fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               Container(
-                width: 28,
-                height: 28,
+                width: 30,
+                height: 30,
                 decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(9),
+                  color: accentColor.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, color: iconColor, size: 16),
+                child: Icon(
+                  Icons.monitor_heart_rounded,
+                  color: accentColor,
+                  size: 16,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -813,57 +1224,68 @@ class _StatCard extends StatelessWidget {
                   color: colors.onSurface,
                   fontSize: 28,
                   height: 1,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 3),
               Padding(
                 padding: const EdgeInsets.only(bottom: 2),
                 child: Text(
-                  unit,
+                  '/10',
                   style: TextStyle(
                     color: colors.onSurfaceVariant,
                     fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 9),
-          if (footerIsTag)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: footerColor.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                footer,
-                style: TextStyle(
-                  color: footerColor,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
+          const SizedBox(height: 10),
+          Row(
+            children: List.generate(10, (i) {
+              final filled = i < activeBars;
+              return Expanded(
+                child: Container(
+                  height: 5,
+                  margin: EdgeInsets.only(right: i == 9 ? 0 : 2.5),
+                  decoration: BoxDecoration(
+                    color: filled
+                        ? accentColor
+                        : colors.surfaceContainerHighest
+                            .withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
                 ),
-              ),
-            )
-          else
-            Text(
-              footer,
+              );
+            }),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+            decoration: BoxDecoration(
+              color: accentColor.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              statusText,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: footerColor,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w500,
+                color: accentColor,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
               ),
             ),
+          ),
         ],
       ),
     );
   }
 }
 
-// Kartu ini menampilkan komposisi kualitas tidur dengan indikator berwarna.
+// Kartu 4: Komposisi Kualitas Tidur dengan bar terpisah dan legenda titik warna.
 class _DistributionCard extends StatelessWidget {
   const _DistributionCard({required this.stats});
 
@@ -872,106 +1294,165 @@ class _DistributionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isDarkMode = colors.brightness == Brightness.dark;
     final goodPct = (stats.goodPercent * 100).round();
     final avgPct = (stats.averagePercent * 100).round();
     final poorPct = (stats.poorPercent * 100).round();
     final hasData = stats.total > 0;
 
+    Widget legendDot(Color color, String label) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 3),
+          Text(
+            label,
+            style: TextStyle(
+              color: colors.onSurfaceVariant,
+              fontSize: 9.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      );
+    }
+
     return Container(
-      width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 118),
-      padding: const EdgeInsets.fromLTRB(15, 14, 14, 14),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: _surfaceColor(context),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: colors.outline.withValues(alpha: 0.16),
-          width: 1,
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          colors: isDarkMode
+              ? const [Color(0xFF172736), Color(0xFF151C2F)]
+              : [const Color(0xFFF0FAFF), colors.surface],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
+        border: Border.all(
+          color: AppTheme.secondary.withValues(alpha: isDarkMode ? 0.25 : 0.3),
+          width: 1.1,
+        ),
+        boxShadow: _cardShadow(context, tint: AppTheme.secondary),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Row(
             children: [
               Expanded(
                 child: Text(
                   'Distribusi',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: colors.onSurfaceVariant,
                     fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               Container(
-                width: 28,
-                height: 28,
+                width: 30,
+                height: 30,
                 decoration: BoxDecoration(
-                  color: colors.onSurface.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(9),
+                  color: AppTheme.secondary.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(
+                child: const Icon(
                   Icons.donut_large_rounded,
-                  color: colors.onSurface,
+                  color: AppTheme.secondary,
                   size: 16,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '$goodPct%',
+                style: TextStyle(
+                  color: colors.onSurface,
+                  fontSize: 28,
+                  height: 1,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Padding(
+                padding: EdgeInsets.only(bottom: 2),
+                child: Text(
+                  'Baik',
+                  style: TextStyle(
+                    color: _mint,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
           ClipRRect(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(8),
             child: hasData
                 ? Row(
                     children: [
                       if (goodPct > 0)
                         Expanded(
                           flex: goodPct,
-                          child: const SizedBox(height: 8, child: ColoredBox(color: _mint)),
+                          child: const SizedBox(
+                            height: 6,
+                            child: ColoredBox(color: _mint),
+                          ),
                         ),
+                      if (goodPct > 0 && (avgPct > 0 || poorPct > 0))
+                        const SizedBox(width: 2),
                       if (avgPct > 0)
                         Expanded(
                           flex: avgPct,
-                          child: const SizedBox(height: 8, child: ColoredBox(color: _orange)),
+                          child: const SizedBox(
+                            height: 6,
+                            child: ColoredBox(color: _orange),
+                          ),
                         ),
+                      if (avgPct > 0 && poorPct > 0) const SizedBox(width: 2),
                       if (poorPct > 0)
                         Expanded(
                           flex: poorPct,
                           child: const SizedBox(
-                            height: 8,
-                            child: ColoredBox(color: Color(0xFFFF8F8F)),
+                            height: 6,
+                            child: ColoredBox(color: _coral),
                           ),
                         ),
                     ],
                   )
                 : SizedBox(
-                    height: 8,
+                    height: 6,
                     width: double.infinity,
-                    child: ColoredBox(color: colors.surfaceContainerHighest),
+                    child: ColoredBox(
+                      color: colors.surfaceContainerHighest
+                          .withValues(alpha: 0.55),
+                    ),
                   ),
           ),
-          const SizedBox(height: 10),
-          Text.rich(
-            TextSpan(
-              style: TextStyle(
-                color: colors.onSurfaceVariant,
-                fontSize: 9.5,
-                fontWeight: FontWeight.w600,
-              ),
-              children: [
-                TextSpan(
-                  text: '$goodPct% Baik',
-                  style: const TextStyle(color: _mint),
-                ),
-                const TextSpan(text: ' • '),
-                TextSpan(
-                  text: '$avgPct% Cukup',
-                  style: const TextStyle(color: _orange),
-                ),
-                TextSpan(text: ' • $poorPct% Kurang'),
-              ],
-            ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 2,
+            children: [
+              legendDot(_mint, '$goodPct% Baik'),
+              legendDot(_orange, '$avgPct% Cukup'),
+              legendDot(_coral, '$poorPct% Kurang'),
+            ],
           ),
         ],
       ),
@@ -1041,7 +1522,7 @@ _SleepTip _tipForLatestRecord(SleepRecord? latest) {
 
   if (latest.quality == 'Poor') {
     return const _SleepTip(
-      category: 'Rekomendasi ML',
+      category: 'Pemulihan Kualitas',
       message:
           'Kualitas tidur terakhirmu perlu perhatian. Batasi tidur siang maksimal 20 menit sebelum pukul 15.00 dan jaga kamar tetap redup serta sejuk malam ini.',
       icon: Icons.auto_awesome_rounded,
@@ -1083,66 +1564,88 @@ class _DailyTipCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isDarkMode = colors.brightness == Brightness.dark;
     final tip = _tipForLatestRecord(latest);
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
       decoration: BoxDecoration(
-        color: _surfaceColor(context),
-        borderRadius: BorderRadius.circular(32),
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          colors: isDarkMode
+              ? const [Color(0xFF231F2C), Color(0xFF171F33)]
+              : [const Color(0xFFFFFBF2), colors.surface],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        border: Border.all(
+          color: _orange.withValues(alpha: isDarkMode ? 0.28 : 0.35),
+          width: 1.1,
+        ),
+        boxShadow: _cardShadow(context, tint: _orange),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 38,
-            height: 38,
+            width: 42,
+            height: 42,
             decoration: BoxDecoration(
-              color: _orange.withValues(alpha: 0.14),
-              shape: BoxShape.circle,
+              color: _orange.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(14),
             ),
             child: Icon(
               tip.icon,
               color: _orange,
-              size: 21,
+              size: 22,
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 13),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 4,
                   children: [
-                    const Text(
-                      'Tips Hari Ini',
-                      style: TextStyle(
-                        color: _orange,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _orange.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        'TIPS HARI INI',
+                        style: TextStyle(
+                          color: _orange,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        '• ${tip.category}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: colors.onSurfaceVariant,
-                          fontSize: 9.5,
-                        ),
+                    Text(
+                      tip.category,
+                      style: TextStyle(
+                        color: colors.onSurfaceVariant,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Text(
                   tip.message,
                   style: TextStyle(
                     color: colors.onSurface,
-                    fontSize: 13,
-                    height: 1.55,
+                    fontSize: 12.8,
+                    height: 1.5,
                   ),
                 ),
               ],
@@ -1265,11 +1768,6 @@ String _formattedToday() {
       '${months[today.month - 1]} ${today.year}';
 }
 
-/// Menghasilkan kata sapaan berdasarkan waktu lokal perangkat:
-/// - 04:00 - 10:59: Selamat Pagi
-/// - 11:00 - 14:59: Selamat Siang
-/// - 15:00 - 17:59: Selamat Sore
-/// - 18:00 - 03:59: Selamat Malam
 String getGreeting([DateTime? time]) {
   final hour = (time ?? DateTime.now()).hour;
   if (hour >= 4 && hour < 11) {
@@ -1283,7 +1781,6 @@ String getGreeting([DateTime? time]) {
   }
 }
 
-/// Mengambil satu kata pertama dari nama lengkap pengguna
 String getFirstName(String fullName) {
   final trimmed = fullName.trim();
   if (trimmed.isEmpty) return 'Pengguna';
