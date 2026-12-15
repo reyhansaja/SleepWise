@@ -33,7 +33,7 @@ class NotificationSchedulerService {
   static const _channelStreak = AndroidNotificationDetails(
     'sleepwise_bedtime_streak',
     'Streak Tidur Tepat Waktu',
-    channelDescription: 'Pengingat menjaga konsistensi jam tidur harian',
+    channelDescription: 'Pengingat otomatis menjaga konsistensi streak tidur',
     icon: 'ic_stat_sleepwise',
     color: Color(0xFFFF5252),
     importance: Importance.high,
@@ -86,8 +86,6 @@ class NotificationSchedulerService {
     _tzInitialized = true;
   }
 
-  /// Resolusi zona waktu lokal secara pure-Dart agar kompatibel di semua
-  /// platform tanpa bergantung pada plugin native tambahan.
   tz.Location _resolveLocalLocation() {
     final offset = DateTime.now().timeZoneOffset;
     final hours = offset.inHours;
@@ -215,7 +213,6 @@ class NotificationSchedulerService {
     return false;
   }
 
-  /// Menghitung jadwal harian berikutnya untuk jam & menit tertentu.
   tz.TZDateTime nextDailyOccurrence(
     int hour,
     int minute, {
@@ -237,7 +234,6 @@ class NotificationSchedulerService {
     return scheduled;
   }
 
-  /// Menghitung jadwal mingguan berikutnya untuk hari (1..7), jam, dan menit.
   tz.TZDateTime nextWeeklyOccurrence(
     int weekday,
     int hour,
@@ -254,6 +250,8 @@ class NotificationSchedulerService {
 
   AppNotification buildNotification(
     NotificationType type, {
+    int streakDays = 0,
+    int goodStreakDays = 0,
     String? customTriggerReason,
   }) {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
@@ -272,28 +270,56 @@ class NotificationSchedulerService {
           isRead: false,
         );
       case NotificationType.bedtimeStreak:
+        if (streakDays > 0) {
+          return AppNotification(
+            id: 'streak_$nowMs',
+            title: 'Streak Tidur: $streakDays Hari Berturut-turut',
+            message:
+                'Keren! Kamu sudah konsisten mencatat evaluasi tidur selama $streakDays hari berturut-turut. Pertahankan streak-mu malam ini!',
+            type: NotificationType.bedtimeStreak,
+            categoryLabel: 'Gamifikasi & Kebiasaan',
+            triggerReason: customTriggerReason ??
+                'Terdeteksi otomatis dari riwayat ($streakDays hari berturut-turut)',
+            createdAt: DateTime.now(),
+            isRead: false,
+          );
+        }
         return AppNotification(
           id: 'streak_$nowMs',
-          title: 'Streak Tidur Tepat Waktu',
+          title: 'Mulai Streak Tidurmu Hari Ini',
           message:
-              'Keren! Kamu sudah tidur tepat waktu selama 5 hari berturut-turut. Pertahankan streak-mu malam ini!',
+              'Streak tidurmu saat ini masih 0 hari. Yuk isi evaluasi tidurmu malam ini untuk mulai membangun streak!',
           type: NotificationType.bedtimeStreak,
           categoryLabel: 'Gamifikasi & Kebiasaan',
           triggerReason: customTriggerReason ??
-              'Konsistensi tidur tepat waktu 5 hari berturut-turut',
+              'Terdeteksi otomatis dari riwayat (0 hari aktif)',
           createdAt: DateTime.now(),
           isRead: false,
         );
       case NotificationType.circadianMilestone:
+        if (goodStreakDays > 0) {
+          return AppNotification(
+            id: 'milestone_$nowMs',
+            title: 'Pencapaian Target Sirkadian ($goodStreakDays Hari)',
+            message:
+                'Selamat! Kualitas tidurmu masuk kategori \'Baik\' selama $goodStreakDays hari berturut-turut.',
+            type: NotificationType.circadianMilestone,
+            categoryLabel: 'Milestone Sirkadian',
+            triggerReason: customTriggerReason ??
+                'Kategori kualitas tidur \'Baik\' $goodStreakDays hari berturut-turut',
+            createdAt: DateTime.now(),
+            isRead: false,
+          );
+        }
         return AppNotification(
           id: 'milestone_$nowMs',
-          title: 'Pencapaian Target Sirkadian',
+          title: 'Laporan Ritme Sirkadian Mingguan',
           message:
-              'Selamat! Kualitas tidurmu masuk kategori \'Baik\' selama 7 hari berturut-turut.',
+              'Belum ada rentetan kualitas tidur \'Baik\' berturut-turut saat ini. Jaga pola tidurmu untuk meraih milestone!',
           type: NotificationType.circadianMilestone,
           categoryLabel: 'Milestone Sirkadian',
           triggerReason: customTriggerReason ??
-              'Kategori kualitas tidur \'Baik\' 7 hari berturut-turut',
+              'Evaluasi sirkadian mingguan (0 hari Baik berturut-turut)',
           createdAt: DateTime.now(),
           isRead: false,
         );
@@ -341,9 +367,11 @@ class NotificationSchedulerService {
   }
 
   /// Sinkronkan seluruh jadwal (OS notification + foreground timer)
-  /// agar otomatis tampil di perangkat meskipun aplikasi ditutup.
+  /// menggunakan jumlah [streakDays] & [goodStreakDays] aktual dari database.
   Future<void> syncSchedules(
     NotificationSettings settings, {
+    int streakDays = 0,
+    int goodStreakDays = 0,
     required FutureOr<void> Function(AppNotification notification) onFired,
     bool enableForegroundTimers = true,
   }) async {
@@ -390,15 +418,15 @@ class NotificationSchedulerService {
       }
     }
 
-    if (settings.bedtimeStreakEnabled) {
+    // Pengingat Streak Tidur berjalan otomatis setiap hari tanpa setting manual user.
+    {
       final nextDate = nextDailyOccurrence(
         settings.bedtimeStreakHour,
         settings.bedtimeStreakMinute,
       );
       final sample = buildNotification(
         NotificationType.bedtimeStreak,
-        customTriggerReason:
-            'Terjadwal harian pukul ${settings.bedtimeStreakTimeFormatted}',
+        streakDays: streakDays,
       );
       await _scheduleOsNotification(
         id: bedtimeStreakId,
@@ -419,8 +447,7 @@ class NotificationSchedulerService {
           ),
           notificationBuilder: () => buildNotification(
             NotificationType.bedtimeStreak,
-            customTriggerReason:
-                'Terjadwal harian pukul ${settings.bedtimeStreakTimeFormatted}',
+            streakDays: streakDays,
           ),
           onFired: onFired,
         );
@@ -435,8 +462,7 @@ class NotificationSchedulerService {
       );
       final sample = buildNotification(
         NotificationType.circadianMilestone,
-        customTriggerReason:
-            'Terjadwal setiap ${settings.circadianMilestoneWeekdayLabel} pukul ${settings.circadianMilestoneTimeFormatted}',
+        goodStreakDays: goodStreakDays,
       );
       await _scheduleOsNotification(
         id: circadianMilestoneId,
@@ -458,8 +484,7 @@ class NotificationSchedulerService {
           ),
           notificationBuilder: () => buildNotification(
             NotificationType.circadianMilestone,
-            customTriggerReason:
-                'Terjadwal setiap ${settings.circadianMilestoneWeekdayLabel} pukul ${settings.circadianMilestoneTimeFormatted}',
+            goodStreakDays: goodStreakDays,
           ),
           onFired: onFired,
         );
@@ -467,11 +492,12 @@ class NotificationSchedulerService {
     }
   }
 
-  /// Jadwalkan notifikasi satu kali dengan jeda tertentu (misal 5 detik untuk
-  /// uji coba nyata), otomatis muncul di status bar OS meski aplikasi ditutup.
+  /// Jadwalkan notifikasi uji satu kali menggunakan data streak aktual user.
   Future<DateTime> scheduleOneShotTest({
     required NotificationType type,
     required Duration delay,
+    int streakDays = 0,
+    int goodStreakDays = 0,
     required FutureOr<void> Function(AppNotification notification) onFired,
     bool enableForegroundTimer = true,
   }) async {
@@ -479,7 +505,12 @@ class NotificationSchedulerService {
     final triggerReason = delay.inSeconds < 60
         ? 'Jadwal uji coba (${delay.inSeconds} detik)'
         : 'Jadwal uji coba (${delay.inMinutes} menit)';
-    final notif = buildNotification(type, customTriggerReason: triggerReason);
+    final notif = buildNotification(
+      type,
+      streakDays: streakDays,
+      goodStreakDays: goodStreakDays,
+      customTriggerReason: triggerReason,
+    );
     final scheduledAt = tz.TZDateTime.now(tz.local).add(delay);
 
     final id = _nextOneShotId++;
@@ -506,6 +537,8 @@ class NotificationSchedulerService {
         if (_disposed) return;
         final firedNotif = buildNotification(
           type,
+          streakDays: streakDays,
+          goodStreakDays: goodStreakDays,
           customTriggerReason: triggerReason,
         );
         await onFired(firedNotif);
@@ -583,7 +616,6 @@ class NotificationSchedulerService {
     } on MissingPluginException {
       _pluginAvailable = false;
     } catch (_) {
-      // Fallback bila izin exact alarm dibatasi oleh perangkat Android 14+.
       try {
         await _plugin.zonedSchedule(
           id: id,
@@ -620,7 +652,6 @@ class NotificationSchedulerService {
       await onFired(notif);
       emitForegroundAlert(notif);
 
-      // Jadwalkan ulang kemunculan berikutnya di foreground.
       final nextDate = nextDateBuilder();
       _scheduleForegroundRecurring(
         key: key,

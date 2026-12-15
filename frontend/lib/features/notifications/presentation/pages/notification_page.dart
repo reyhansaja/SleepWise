@@ -144,11 +144,9 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
 
   Widget _buildScheduleSummaryStrip(BuildContext context) {
     final settings = ref.watch(notificationSettingsProvider);
+    final streakDays = ref.watch(currentStreakProvider);
     final colors = Theme.of(context).colorScheme;
     final isDark = colors.brightness == Brightness.dark;
-    final hasActiveSchedule = settings.digitalSunsetEnabled ||
-        settings.bedtimeStreakEnabled ||
-        settings.circadianMilestoneEnabled;
 
     Widget chip({
       required IconData icon,
@@ -156,7 +154,7 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
       required String label,
       required String scheduleText,
       required bool enabled,
-      required VoidCallback onTap,
+      VoidCallback? onTap,
     }) {
       return InkWell(
         onTap: onTap,
@@ -204,12 +202,14 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                   ),
                 ],
               ),
-              const SizedBox(width: 4),
-              Icon(
-                Icons.edit_outlined,
-                size: 12,
-                color: colors.onSurfaceVariant,
-              ),
+              if (onTap != null) ...[
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.edit_outlined,
+                  size: 12,
+                  color: colors.onSurfaceVariant,
+                ),
+              ],
             ],
           ),
         ),
@@ -225,19 +225,15 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
         children: [
           Row(
             children: [
-              Icon(
+              const Icon(
                 Icons.alarm_on_rounded,
                 size: 14,
-                color: hasActiveSchedule
-                    ? AppTheme.secondary
-                    : colors.onSurfaceVariant,
+                color: AppTheme.secondary,
               ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  hasActiveSchedule
-                      ? 'Jadwal Otomatis Aktif (Ketuk untuk ubah jam)'
-                      : 'Semua Jadwal Pengingat Nonaktif',
+                  'Notifikasi Otomatis Aktif • Streak Terdeteksi: $streakDays Hari',
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: colors.onSurfaceVariant,
@@ -254,21 +250,21 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
             child: Row(
               children: [
                 chip(
+                  icon: Icons.local_fire_department_rounded,
+                  color: const Color(0xFFFF5252),
+                  label: 'Streak Tidur (Otomatis)',
+                  scheduleText: '$streakDays hari berturut-turut',
+                  enabled: true,
+                  onTap: null,
+                ),
+                const SizedBox(width: 8),
+                chip(
                   icon: Icons.smartphone_rounded,
                   color: AppTheme.accentOrange,
                   label: 'Digital Sunset',
                   scheduleText: 'Harian ${settings.digitalSunsetTimeFormatted}',
                   enabled: settings.digitalSunsetEnabled,
                   onTap: () => _pickDigitalSunsetTime(context, settings),
-                ),
-                const SizedBox(width: 8),
-                chip(
-                  icon: Icons.local_fire_department_rounded,
-                  color: const Color(0xFFFF5252),
-                  label: 'Streak Tidur',
-                  scheduleText: 'Harian ${settings.bedtimeStreakTimeFormatted}',
-                  enabled: settings.bedtimeStreakEnabled,
-                  onTap: () => _pickBedtimeStreakTime(context, settings),
                 ),
                 const SizedBox(width: 8),
                 chip(
@@ -336,32 +332,6 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Digital Sunset dijadwalkan setiap hari pukul $hh:$mm'),
-      ),
-    );
-  }
-
-  Future<void> _pickBedtimeStreakTime(
-    BuildContext context,
-    NotificationSettings settings,
-  ) async {
-    final picked = await _showSafeTimePicker(
-      context: context,
-      initialTime: TimeOfDay(
-        hour: settings.bedtimeStreakHour,
-        minute: settings.bedtimeStreakMinute,
-      ),
-      helpText: 'Atur Jam Pengingat Streak Tidur',
-    );
-    if (picked == null || !context.mounted) return;
-    await ref
-        .read(notificationSettingsProvider.notifier)
-        .updateBedtimeStreakTime(picked.hour, picked.minute);
-    if (!context.mounted) return;
-    final hh = picked.hour.toString().padLeft(2, '0');
-    final mm = picked.minute.toString().padLeft(2, '0');
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Pengingat Streak dijadwalkan setiap hari pukul $hh:$mm'),
       ),
     );
   }
@@ -766,6 +736,9 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
   }
 
   void _showSimulationDialog(BuildContext context) {
+    final streakDays = ref.read(currentStreakProvider);
+    final goodStreakDays = ref.read(goodQualityStreakProvider);
+
     Widget buildTestRow({
       required BuildContext dialogCtx,
       required NotificationType type,
@@ -898,6 +871,17 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                 const SizedBox(height: 12),
                 buildTestRow(
                   dialogCtx: dialogCtx,
+                  type: NotificationType.bedtimeStreak,
+                  icon: Icons.local_fire_department_rounded,
+                  color: const Color(0xFFFF5252),
+                  title: 'Streak Tidur',
+                  subtitle: streakDays > 0
+                      ? '$streakDays hari berturut-turut (otomatis)'
+                      : 'Belum ada streak aktif (0 hari)',
+                ),
+                const Divider(height: 1),
+                buildTestRow(
+                  dialogCtx: dialogCtx,
                   type: NotificationType.digitalSunset,
                   icon: Icons.smartphone_rounded,
                   color: AppTheme.accentOrange,
@@ -907,20 +891,13 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                 const Divider(height: 1),
                 buildTestRow(
                   dialogCtx: dialogCtx,
-                  type: NotificationType.bedtimeStreak,
-                  icon: Icons.local_fire_department_rounded,
-                  color: const Color(0xFFFF5252),
-                  title: 'Streak Tidur',
-                  subtitle: '5 hari berturut-turut',
-                ),
-                const Divider(height: 1),
-                buildTestRow(
-                  dialogCtx: dialogCtx,
                   type: NotificationType.circadianMilestone,
                   icon: Icons.emoji_events_rounded,
                   color: AppTheme.secondary,
                   title: 'Target Sirkadian',
-                  subtitle: 'Kualitas "Baik" 7 hari',
+                  subtitle: goodStreakDays > 0
+                      ? 'Kualitas "Baik" $goodStreakDays hari berturut-turut'
+                      : '0 hari "Baik" berturut-turut',
                 ),
               ],
             ),
@@ -955,7 +932,7 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                 await ref
                     .read(notificationsProvider.notifier)
                     .scheduleTestNotification(
-                      NotificationType.digitalSunset,
+                      NotificationType.bedtimeStreak,
                       delay: delay,
                     );
                 if (!context.mounted) return;
@@ -964,7 +941,7 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      'Notifikasi uji dijadwalkan untuk pukul $hh:$mm.',
+                      'Notifikasi streak uji dijadwalkan untuk pukul $hh:$mm.',
                     ),
                   ),
                 );
@@ -991,6 +968,7 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
         return Consumer(
           builder: (context, ref, _) {
             final settings = ref.watch(notificationSettingsProvider);
+            final streakDays = ref.watch(currentStreakProvider);
             final colors = Theme.of(context).colorScheme;
             const weekdayNames = [
               'Senin',
@@ -1031,11 +1009,54 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Jadwal aktif otomatis menampilkan notifikasi di perangkat meskipun aplikasi ditutup.',
+                      'Notifikasi berjalan otomatis di perangkat meskipun aplikasi ditutup.',
                       style:
                           TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
                     ),
                     const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFF5252).withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: const Color(0xFFFF5252).withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.local_fire_department_rounded,
+                            color: Color(0xFFFF5252),
+                            size: 22,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Streak Tidur Otomatis: $streakDays Hari',
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Dihitung otomatis dari riwayat evaluasi tidurmu di database.',
+                                  style: TextStyle(
+                                    color: colors.onSurfaceVariant,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text(
@@ -1071,44 +1092,6 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                         ref
                             .read(notificationSettingsProvider.notifier)
                             .toggleDigitalSunset(val);
-                      },
-                    ),
-                    const Divider(height: 1),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        'Streak Tidur Tepat Waktu',
-                        style:
-                            TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Row(
-                        children: [
-                          Text(
-                            'Setiap hari pukul ${settings.bedtimeStreakTimeFormatted}',
-                            style: const TextStyle(fontSize: 11.5),
-                          ),
-                          const SizedBox(width: 8),
-                          TextButton(
-                            onPressed: () =>
-                                _pickBedtimeStreakTime(context, settings),
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
-                              minimumSize: const Size(0, 26),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            child: const Text(
-                              'Ubah Jam',
-                              style: TextStyle(fontSize: 11),
-                            ),
-                          ),
-                        ],
-                      ),
-                      value: settings.bedtimeStreakEnabled,
-                      activeThumbColor: const Color(0xFFFF5252),
-                      onChanged: (val) {
-                        ref
-                            .read(notificationSettingsProvider.notifier)
-                            .toggleBedtimeStreak(val);
                       },
                     ),
                     const Divider(height: 1),
@@ -1217,7 +1200,7 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Notifikasi batas layar, streak tidur, dan milestone sirkadian akan muncul di sini.',
+              'Notifikasi streak tidur, batas layar, dan milestone sirkadian akan muncul otomatis di sini.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: colors.onSurfaceVariant,

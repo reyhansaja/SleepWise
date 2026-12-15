@@ -7,48 +7,12 @@ import '../../domain/entities/notification_settings.dart';
 import '../../domain/repositories/notification_repository.dart';
 
 class LocalNotificationRepository implements NotificationRepository {
-  static const _notificationsKey = 'sleepwise_notifications_v1';
-  static const _settingsKey = 'sleepwise_notification_settings_v1';
+  static const _notificationsKey = 'sleepwise_notifications_v2';
+  static const _settingsKey = 'sleepwise_notification_settings_v2';
 
-  List<AppNotification> _memoryNotifications = _seedDefaults();
+  List<AppNotification> _memoryNotifications = [];
   NotificationSettings _memorySettings = const NotificationSettings();
   bool _loaded = false;
-
-  static List<AppNotification> _seedDefaults() => [
-        AppNotification(
-          id: 'notif_1',
-          title: 'Batas Waktu Penggunaan Layar (Digital Sunset)',
-          message:
-              'Waktu paparan layar malam tersisa 15 menit. Yuk simpan ponselmu agar produksi melatonin tidak terganggu.',
-          type: NotificationType.digitalSunset,
-          categoryLabel: 'Digital Sunset',
-          triggerReason: 'Target Layar Pra-Tidur (Maks 30 Menit)',
-          createdAt: DateTime.now().subtract(const Duration(minutes: 15)),
-          isRead: false,
-        ),
-        AppNotification(
-          id: 'notif_2',
-          title: 'Streak Tidur Tepat Waktu',
-          message:
-              'Keren! Kamu sudah tidur tepat waktu selama 5 hari berturut-turut. Pertahankan streak-mu malam ini!',
-          type: NotificationType.bedtimeStreak,
-          categoryLabel: 'Gamifikasi & Kebiasaan',
-          triggerReason: 'Konsistensi tidur tepat waktu 5 hari berturut-turut',
-          createdAt: DateTime.now().subtract(const Duration(hours: 2)),
-          isRead: false,
-        ),
-        AppNotification(
-          id: 'notif_3',
-          title: 'Pencapaian Target Sirkadian',
-          message:
-              'Selamat! Kualitas tidurmu masuk kategori \'Baik\' selama 7 hari berturut-turut.',
-          type: NotificationType.circadianMilestone,
-          categoryLabel: 'Milestone Sirkadian',
-          triggerReason: 'Kategori kualitas tidur \'Baik\' 7 hari berturut-turut',
-          createdAt: DateTime.now().subtract(const Duration(days: 1)),
-          isRead: true,
-        ),
-      ];
 
   Future<SharedPreferences?> _prefs() async {
     try {
@@ -68,14 +32,19 @@ class LocalNotificationRepository implements NotificationRepository {
     final rawNotifs = prefs.getString(_notificationsKey);
     if (rawNotifs != null) {
       try {
-        final decoded = jsonDecode(rawNotifs) as List<dynamic>;
-        _memoryNotifications = decoded
-            .whereType<Map<String, dynamic>>()
-            .map(AppNotification.fromJson)
-            .toList();
-      } catch (_) {
-        _memoryNotifications = _seedDefaults();
-      }
+          final decoded = jsonDecode(rawNotifs);
+          if (decoded is List) {
+            _memoryNotifications = [
+              for (final item in decoded)
+                if (item is Map)
+                  AppNotification.fromJson(
+                    item.map((k, v) => MapEntry(k.toString(), v)),
+                  ),
+            ];
+          }
+   } catch (_) {
+     _memoryNotifications = [];
+   }
     } else {
       await _persistNotifications(prefs);
     }
