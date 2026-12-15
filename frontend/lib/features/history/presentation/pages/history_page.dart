@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:frontend/core/theme/theme_provider.dart';
+import 'package:frontend/core/widgets/sleepwise_logo.dart';
 import 'package:frontend/features/auth/data/auth_service.dart';
 import 'package:frontend/features/history/data/repositories/api_history_repository.dart';
 import 'package:frontend/features/history/domain/entities/sleep_record.dart';
@@ -52,7 +53,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
             return CustomScrollView(
               slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
                   sliver: SliverList(
                     delegate: SliverChildListDelegate([
                       _buildHeader(),
@@ -118,27 +119,37 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
     final colors = Theme.of(context).colorScheme;
     final isDarkMode = colors.brightness == Brightness.dark;
 
-    return Row(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Riwayat Prediksi',
-                style: TextStyle(
-                  color: colors.onSurface,
-                  fontSize: 23,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-        ),
         Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
+            const SleepWiseLogo(size: 36, borderRadius: 12),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'SleepWise',
+                    style: TextStyle(
+                      color: colors.onSurface,
+                      fontSize: 18,
+                      height: 1.05,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Riwayat',
+                    style: TextStyle(
+                      color: colors.onSurfaceVariant,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
             IconButton(
               tooltip: 'Ganti Tema',
               visualDensity: VisualDensity.compact,
@@ -150,6 +161,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                 color: isDarkMode ? const Color(0xFF60A5FA) : Colors.amber,
               ),
             ),
+            const SizedBox(width: 4),
             OutlinedButton.icon(
               onPressed: () {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -174,6 +186,23 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 18),
+        Text(
+          'Riwayat Prediksi',
+          style: TextStyle(
+            color: colors.onSurface,
+            fontSize: 23,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          'Arsip evaluasi & analisis kualitas tidurmu',
+          style: TextStyle(
+            color: colors.onSurfaceVariant,
+            fontSize: 12,
+          ),
         ),
       ],
     );
@@ -239,7 +268,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                   height: 1.2,
                 ),
               ),
-              SizedBox(height: 2),
+              const SizedBox(height: 2),
               Text(
                 '$avgScore%',
                 style: TextStyle(
@@ -447,7 +476,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
       context: context,
       builder: (dialogContext) {
         final colors = Theme.of(dialogContext).colorScheme;
-        final statusColor = _qualityColor(_qualityLabel(record.quality));
+        final statusColor = _qualityColor(record.quality);
 
         return AlertDialog(
           title: const Text('Detail Riwayat Tidur'),
@@ -593,8 +622,10 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
 
   Color _qualityColor(String quality) {
     switch (quality) {
+      case 'Good':
       case 'Good Sleep':
         return const Color(0xFF34D399);
+      case 'Average':
       case 'Average Sleep':
         return const Color(0xFFFBBF24);
       default:
