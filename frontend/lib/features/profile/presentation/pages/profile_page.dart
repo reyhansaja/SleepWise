@@ -484,7 +484,7 @@ class ProfilePage extends ConsumerWidget {
           SectionHeader(
             icon: Icons.notifications_active_rounded,
             title: 'Notifikasi & Kebiasaan',
-            subtitle: 'Pengingat terjadwal harian & mingguan',
+            subtitle: 'Pengingat terjadwal harian',
             trailing: GestureDetector(
               onTap: () => Navigator.pushNamed(context, AppRoutes.notifications),
               child: const Row(
@@ -532,18 +532,6 @@ class ProfilePage extends ConsumerWidget {
                     settings.bedtimeStreakTimeFormatted,
                   ),
                   iconColor: const Color(0xFFFF5252),
-                ),
-                _buildListItem(
-                  context,
-                  Icons.emoji_events_rounded,
-                  'PENCAPAIAN TARGET SIRKADIAN',
-                  'Jadwal ${settings.circadianMilestoneWeekdayLabel} • rekap kualitas baik',
-                  statusBadge(
-                    settings.circadianMilestoneEnabled,
-                    AppTheme.secondary,
-                    settings.circadianMilestoneTimeFormatted,
-                  ),
-                  iconColor: AppTheme.secondary,
                   isLast: true,
                 ),
               ],

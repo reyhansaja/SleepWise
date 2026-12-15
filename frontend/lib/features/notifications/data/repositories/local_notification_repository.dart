@@ -36,7 +36,7 @@ class LocalNotificationRepository implements NotificationRepository {
           if (decoded is List) {
             _memoryNotifications = [
               for (final item in decoded)
-                if (item is Map)
+                if (item is Map && item['type'] != 'circadianMilestone')
                   AppNotification.fromJson(
                     item.map((k, v) => MapEntry(k.toString(), v)),
                   ),

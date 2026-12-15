@@ -13,7 +13,7 @@ class NotificationPage extends ConsumerStatefulWidget {
 }
 
 class _NotificationPageState extends ConsumerState<NotificationPage> {
-  int _selectedFilterIndex = 0; // 0: Semua, 1: Belum Dibaca, 2: Sirkadian & Gamifikasi
+  int _selectedFilterIndex = 0; // 0: Semua, 1: Belum Dibaca, 2: Pengingat & Streak
   bool _isPickingTime = false;
 
   @override
@@ -28,8 +28,7 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
         return !item.isRead;
       } else if (_selectedFilterIndex == 2) {
         return item.type == NotificationType.digitalSunset ||
-            item.type == NotificationType.bedtimeStreak ||
-            item.type == NotificationType.circadianMilestone;
+            item.type == NotificationType.bedtimeStreak;
       }
       return true;
     }).toList();
@@ -266,16 +265,6 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                   enabled: settings.digitalSunsetEnabled,
                   onTap: () => _pickDigitalSunsetTime(context, settings),
                 ),
-                const SizedBox(width: 8),
-                chip(
-                  icon: Icons.emoji_events_rounded,
-                  color: AppTheme.secondary,
-                  label: 'Sirkadian',
-                  scheduleText:
-                      '${settings.circadianMilestoneWeekdayLabel} ${settings.circadianMilestoneTimeFormatted}',
-                  enabled: settings.circadianMilestoneEnabled,
-                  onTap: () => _pickMilestoneTime(context, settings),
-                ),
               ],
             ),
           ),
@@ -336,40 +325,8 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
     );
   }
 
-  Future<void> _pickMilestoneTime(
-    BuildContext context,
-    NotificationSettings settings,
-  ) async {
-    final picked = await _showSafeTimePicker(
-      context: context,
-      initialTime: TimeOfDay(
-        hour: settings.circadianMilestoneHour,
-        minute: settings.circadianMilestoneMinute,
-      ),
-      helpText: 'Atur Jam Laporan Target Sirkadian',
-    );
-    if (picked == null || !context.mounted) return;
-    await ref
-        .read(notificationSettingsProvider.notifier)
-        .updateCircadianMilestoneSchedule(
-          weekday: settings.circadianMilestoneWeekday,
-          hour: picked.hour,
-          minute: picked.minute,
-        );
-    if (!context.mounted) return;
-    final hh = picked.hour.toString().padLeft(2, '0');
-    final mm = picked.minute.toString().padLeft(2, '0');
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Milestone Sirkadian dijadwalkan setiap ${settings.circadianMilestoneWeekdayLabel} pukul $hh:$mm',
-        ),
-      ),
-    );
-  }
-
   Widget _buildFilterBar(BuildContext context) {
-    final filters = ['Semua', 'Belum Dibaca', 'Sirkadian & Gamifikasi'];
+    final filters = ['Semua', 'Belum Dibaca', 'Pengingat & Streak'];
     final colors = Theme.of(context).colorScheme;
 
     return SingleChildScrollView(
@@ -422,10 +379,6 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
       case NotificationType.bedtimeStreak:
         badgeColor = const Color(0xFFFF5252);
         iconData = Icons.local_fire_department_rounded;
-        break;
-      case NotificationType.circadianMilestone:
-        badgeColor = AppTheme.secondary;
-        iconData = Icons.emoji_events_rounded;
         break;
       case NotificationType.general:
         badgeColor = AppTheme.primary;
@@ -737,7 +690,6 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
 
   void _showSimulationDialog(BuildContext context) {
     final streakDays = ref.read(currentStreakProvider);
-    final goodStreakDays = ref.read(goodQualityStreakProvider);
 
     Widget buildTestRow({
       required BuildContext dialogCtx,
@@ -794,15 +746,10 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                             .triggerDigitalSunset();
                         break;
                       case NotificationType.bedtimeStreak:
-                        ref
-                            .read(notificationsProvider.notifier)
-                            .triggerStreak();
-                        break;
-                      case NotificationType.circadianMilestone:
                       case NotificationType.general:
                         ref
                             .read(notificationsProvider.notifier)
-                            .triggerMilestone();
+                            .triggerStreak();
                         break;
                     }
                   },
@@ -888,17 +835,6 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                   title: 'Digital Sunset',
                   subtitle: 'Batas layar tersisa 15 mnt',
                 ),
-                const Divider(height: 1),
-                buildTestRow(
-                  dialogCtx: dialogCtx,
-                  type: NotificationType.circadianMilestone,
-                  icon: Icons.emoji_events_rounded,
-                  color: AppTheme.secondary,
-                  title: 'Target Sirkadian',
-                  subtitle: goodStreakDays > 0
-                      ? 'Kualitas "Baik" $goodStreakDays hari berturut-turut'
-                      : '0 hari "Baik" berturut-turut',
-                ),
               ],
             ),
           ),
@@ -970,15 +906,6 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
             final settings = ref.watch(notificationSettingsProvider);
             final streakDays = ref.watch(currentStreakProvider);
             final colors = Theme.of(context).colorScheme;
-            const weekdayNames = [
-              'Senin',
-              'Selasa',
-              'Rabu',
-              'Kamis',
-              'Jumat',
-              'Sabtu',
-              'Minggu',
-            ];
 
             return Container(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
@@ -1094,71 +1021,6 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                             .toggleDigitalSunset(val);
                       },
                     ),
-                    const Divider(height: 1),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        'Pencapaian Target Sirkadian',
-                        style:
-                            TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 6,
-                        children: [
-                          DropdownButton<int>(
-                            value: settings.circadianMilestoneWeekday,
-                            isDense: true,
-                            underline: const SizedBox.shrink(),
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: colors.onSurface,
-                              fontWeight: FontWeight.w600,
-                            ),
-                            items: List.generate(7, (idx) {
-                              return DropdownMenuItem(
-                                value: idx + 1,
-                                child: Text('Tiap ${weekdayNames[idx]}'),
-                              );
-                            }),
-                            onChanged: (day) {
-                              if (day == null) return;
-                              ref
-                                  .read(notificationSettingsProvider.notifier)
-                                  .updateCircadianMilestoneSchedule(
-                                    weekday: day,
-                                    hour: settings.circadianMilestoneHour,
-                                    minute: settings.circadianMilestoneMinute,
-                                  );
-                            },
-                          ),
-                          Text(
-                            'pukul ${settings.circadianMilestoneTimeFormatted}',
-                            style: const TextStyle(fontSize: 11.5),
-                          ),
-                          TextButton(
-                            onPressed: () =>
-                                _pickMilestoneTime(context, settings),
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
-                              minimumSize: const Size(0, 26),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            child: const Text(
-                              'Ubah Jam',
-                              style: TextStyle(fontSize: 11),
-                            ),
-                          ),
-                        ],
-                      ),
-                      value: settings.circadianMilestoneEnabled,
-                      activeThumbColor: AppTheme.secondary,
-                      onChanged: (val) {
-                        ref
-                            .read(notificationSettingsProvider.notifier)
-                            .toggleCircadianMilestone(val);
-                      },
-                    ),
                   ],
                 ),
               ),
@@ -1200,7 +1062,7 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Notifikasi streak tidur, batas layar, dan milestone sirkadian akan muncul otomatis di sini.',
+              'Notifikasi streak tidur dan batas layar (Digital Sunset) akan muncul otomatis di sini.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: colors.onSurfaceVariant,

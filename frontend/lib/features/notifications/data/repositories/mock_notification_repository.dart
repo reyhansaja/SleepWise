@@ -26,17 +26,6 @@ class MockNotificationRepository implements NotificationRepository {
       createdAt: DateTime.now().subtract(const Duration(hours: 2)),
       isRead: false,
     ),
-    AppNotification(
-      id: 'notif_3',
-      title: 'Pencapaian Target Sirkadian',
-      message:
-          'Selamat! Kualitas tidurmu masuk kategori \'Baik\' selama 7 hari berturut-turut.',
-      type: NotificationType.circadianMilestone,
-      categoryLabel: 'Milestone Sirkadian',
-      triggerReason: 'Kategori kualitas tidur \'Baik\' 7 hari berturut-turut',
-      createdAt: DateTime.now().subtract(const Duration(days: 1)),
-      isRead: true,
-    ),
   ];
 
   NotificationSettings _settings = const NotificationSettings();

@@ -1,7 +1,6 @@
 enum NotificationType {
   digitalSunset,
   bedtimeStreak,
-  circadianMilestone,
   general,
 }
 
@@ -66,8 +65,6 @@ class AppNotification {
           return NotificationType.digitalSunset;
         case 'bedtimeStreak':
           return NotificationType.bedtimeStreak;
-        case 'circadianMilestone':
-          return NotificationType.circadianMilestone;
         default:
           return NotificationType.general;
       }

@@ -13,7 +13,7 @@ import '../../domain/entities/notification_settings.dart';
 class NotificationSchedulerService {
   static const int digitalSunsetId = 101;
   static const int bedtimeStreakId = 102;
-  static const int circadianMilestoneId = 103;
+  static const int _legacyCircadianMilestoneId = 103;
   static const int _oneShotBaseId = 200;
 
   static const _channelDigitalSunset = AndroidNotificationDetails(
@@ -44,12 +44,12 @@ class NotificationSchedulerService {
     enableVibration: true,
   );
 
-  static const _channelMilestone = AndroidNotificationDetails(
-    'sleepwise_circadian_milestone',
-    'Pencapaian Target Sirkadian',
-    channelDescription: 'Laporan pencapaian target ritme sirkadian mingguan',
+  static const _channelGeneral = AndroidNotificationDetails(
+    'sleepwise_general',
+    'Pengingat SleepWise',
+    channelDescription: 'Pengingat umum pemeriksaan kualitas istirahat',
     icon: 'ic_stat_sleepwise',
-    color: Color(0xFF4ECDC4),
+    color: Color(0xFF6C63FF),
     importance: Importance.high,
     priority: Priority.high,
     visibility: NotificationVisibility.public,
@@ -170,7 +170,7 @@ class NotificationSchedulerService {
     for (final details in const [
       _channelDigitalSunset,
       _channelStreak,
-      _channelMilestone,
+      _channelGeneral,
     ]) {
       await androidPlugin.createNotificationChannel(
         AndroidNotificationChannel(
@@ -234,24 +234,9 @@ class NotificationSchedulerService {
     return scheduled;
   }
 
-  tz.TZDateTime nextWeeklyOccurrence(
-    int weekday,
-    int hour,
-    int minute, {
-    tz.TZDateTime? from,
-  }) {
-    _ensureTimezoneInitialized();
-    var scheduled = nextDailyOccurrence(hour, minute, from: from);
-    while (scheduled.weekday != weekday) {
-      scheduled = scheduled.add(const Duration(days: 1));
-    }
-    return scheduled;
-  }
-
   AppNotification buildNotification(
     NotificationType type, {
     int streakDays = 0,
-    int goodStreakDays = 0,
     String? customTriggerReason,
   }) {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
@@ -296,33 +281,6 @@ class NotificationSchedulerService {
           createdAt: DateTime.now(),
           isRead: false,
         );
-      case NotificationType.circadianMilestone:
-        if (goodStreakDays > 0) {
-          return AppNotification(
-            id: 'milestone_$nowMs',
-            title: 'Pencapaian Target Sirkadian ($goodStreakDays Hari)',
-            message:
-                'Selamat! Kualitas tidurmu masuk kategori \'Baik\' selama $goodStreakDays hari berturut-turut.',
-            type: NotificationType.circadianMilestone,
-            categoryLabel: 'Milestone Sirkadian',
-            triggerReason: customTriggerReason ??
-                'Kategori kualitas tidur \'Baik\' $goodStreakDays hari berturut-turut',
-            createdAt: DateTime.now(),
-            isRead: false,
-          );
-        }
-        return AppNotification(
-          id: 'milestone_$nowMs',
-          title: 'Laporan Ritme Sirkadian Mingguan',
-          message:
-              'Belum ada rentetan kualitas tidur \'Baik\' berturut-turut saat ini. Jaga pola tidurmu untuk meraih milestone!',
-          type: NotificationType.circadianMilestone,
-          categoryLabel: 'Milestone Sirkadian',
-          triggerReason: customTriggerReason ??
-              'Evaluasi sirkadian mingguan (0 hari Baik berturut-turut)',
-          createdAt: DateTime.now(),
-          isRead: false,
-        );
       case NotificationType.general:
         return AppNotification(
           id: 'general_$nowMs',
@@ -346,9 +304,8 @@ class NotificationSchedulerService {
       case NotificationType.bedtimeStreak:
         androidDetails = _channelStreak;
         break;
-      case NotificationType.circadianMilestone:
       case NotificationType.general:
-        androidDetails = _channelMilestone;
+        androidDetails = _channelGeneral;
         break;
     }
     return NotificationDetails(
@@ -367,11 +324,10 @@ class NotificationSchedulerService {
   }
 
   /// Sinkronkan seluruh jadwal (OS notification + foreground timer)
-  /// menggunakan jumlah [streakDays] & [goodStreakDays] aktual dari database.
+  /// menggunakan jumlah [streakDays] aktual dari database.
   Future<void> syncSchedules(
     NotificationSettings settings, {
     int streakDays = 0,
-    int goodStreakDays = 0,
     required FutureOr<void> Function(AppNotification notification) onFired,
     bool enableForegroundTimers = true,
   }) async {
@@ -453,43 +409,6 @@ class NotificationSchedulerService {
         );
       }
     }
-
-    if (settings.circadianMilestoneEnabled) {
-      final nextDate = nextWeeklyOccurrence(
-        settings.circadianMilestoneWeekday,
-        settings.circadianMilestoneHour,
-        settings.circadianMilestoneMinute,
-      );
-      final sample = buildNotification(
-        NotificationType.circadianMilestone,
-        goodStreakDays: goodStreakDays,
-      );
-      await _scheduleOsNotification(
-        id: circadianMilestoneId,
-        title: sample.title,
-        body: sample.message,
-        scheduledDate: nextDate,
-        type: NotificationType.circadianMilestone,
-        payload: 'circadianMilestone',
-        matchComponents: DateTimeComponents.dayOfWeekAndTime,
-      );
-      if (enableForegroundTimers) {
-        _scheduleForegroundRecurring(
-          key: 'circadian_milestone',
-          scheduledDate: nextDate,
-          nextDateBuilder: () => nextWeeklyOccurrence(
-            settings.circadianMilestoneWeekday,
-            settings.circadianMilestoneHour,
-            settings.circadianMilestoneMinute,
-          ),
-          notificationBuilder: () => buildNotification(
-            NotificationType.circadianMilestone,
-            goodStreakDays: goodStreakDays,
-          ),
-          onFired: onFired,
-        );
-      }
-    }
   }
 
   /// Jadwalkan notifikasi uji satu kali menggunakan data streak aktual user.
@@ -497,7 +416,6 @@ class NotificationSchedulerService {
     required NotificationType type,
     required Duration delay,
     int streakDays = 0,
-    int goodStreakDays = 0,
     required FutureOr<void> Function(AppNotification notification) onFired,
     bool enableForegroundTimer = true,
   }) async {
@@ -508,7 +426,6 @@ class NotificationSchedulerService {
     final notif = buildNotification(
       type,
       streakDays: streakDays,
-      goodStreakDays: goodStreakDays,
       customTriggerReason: triggerReason,
     );
     final scheduledAt = tz.TZDateTime.now(tz.local).add(delay);
@@ -538,7 +455,6 @@ class NotificationSchedulerService {
         final firedNotif = buildNotification(
           type,
           streakDays: streakDays,
-          goodStreakDays: goodStreakDays,
           customTriggerReason: triggerReason,
         );
         await onFired(firedNotif);
@@ -668,7 +584,7 @@ class NotificationSchedulerService {
     for (final id in const [
       digitalSunsetId,
       bedtimeStreakId,
-      circadianMilestoneId,
+      _legacyCircadianMilestoneId,
     ]) {
       try {
         await _plugin.cancel(id: id);

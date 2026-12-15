@@ -7,11 +7,6 @@ class NotificationSettings {
   final int bedtimeStreakHour;
   final int bedtimeStreakMinute;
 
-  final bool circadianMilestoneEnabled;
-  final int circadianMilestoneWeekday; // 1 = Senin .. 7 = Minggu
-  final int circadianMilestoneHour;
-  final int circadianMilestoneMinute;
-
   final bool pushNotificationEnabled;
 
   const NotificationSettings({
@@ -21,10 +16,6 @@ class NotificationSettings {
     this.bedtimeStreakEnabled = true,
     this.bedtimeStreakHour = 22,
     this.bedtimeStreakMinute = 30,
-    this.circadianMilestoneEnabled = true,
-    this.circadianMilestoneWeekday = DateTime.sunday,
-    this.circadianMilestoneHour = 8,
-    this.circadianMilestoneMinute = 0,
     this.pushNotificationEnabled = true,
   });
 
@@ -33,23 +24,6 @@ class NotificationSettings {
 
   String get bedtimeStreakTimeFormatted =>
       _formatTime(bedtimeStreakHour, bedtimeStreakMinute);
-
-  String get circadianMilestoneTimeFormatted =>
-      _formatTime(circadianMilestoneHour, circadianMilestoneMinute);
-
-  String get circadianMilestoneWeekdayLabel {
-    const days = [
-      'Senin',
-      'Selasa',
-      'Rabu',
-      'Kamis',
-      'Jumat',
-      'Sabtu',
-      'Minggu',
-    ];
-    final idx = (circadianMilestoneWeekday - 1).clamp(0, 6);
-    return days[idx];
-  }
 
   static String _formatTime(int hour, int minute) {
     final h = hour.toString().padLeft(2, '0');
@@ -64,10 +38,6 @@ class NotificationSettings {
     bool? bedtimeStreakEnabled,
     int? bedtimeStreakHour,
     int? bedtimeStreakMinute,
-    bool? circadianMilestoneEnabled,
-    int? circadianMilestoneWeekday,
-    int? circadianMilestoneHour,
-    int? circadianMilestoneMinute,
     bool? pushNotificationEnabled,
   }) {
     return NotificationSettings(
@@ -77,14 +47,6 @@ class NotificationSettings {
       bedtimeStreakEnabled: bedtimeStreakEnabled ?? this.bedtimeStreakEnabled,
       bedtimeStreakHour: bedtimeStreakHour ?? this.bedtimeStreakHour,
       bedtimeStreakMinute: bedtimeStreakMinute ?? this.bedtimeStreakMinute,
-      circadianMilestoneEnabled:
-          circadianMilestoneEnabled ?? this.circadianMilestoneEnabled,
-      circadianMilestoneWeekday:
-          circadianMilestoneWeekday ?? this.circadianMilestoneWeekday,
-      circadianMilestoneHour:
-          circadianMilestoneHour ?? this.circadianMilestoneHour,
-      circadianMilestoneMinute:
-          circadianMilestoneMinute ?? this.circadianMilestoneMinute,
       pushNotificationEnabled:
           pushNotificationEnabled ?? this.pushNotificationEnabled,
     );
@@ -97,10 +59,6 @@ class NotificationSettings {
         'bedtime_streak_enabled': bedtimeStreakEnabled,
         'bedtime_streak_hour': bedtimeStreakHour,
         'bedtime_streak_minute': bedtimeStreakMinute,
-        'circadian_milestone_enabled': circadianMilestoneEnabled,
-        'circadian_milestone_weekday': circadianMilestoneWeekday,
-        'circadian_milestone_hour': circadianMilestoneHour,
-        'circadian_milestone_minute': circadianMilestoneMinute,
         'push_notification_enabled': pushNotificationEnabled,
       };
 
@@ -114,15 +72,6 @@ class NotificationSettings {
       bedtimeStreakHour: (json['bedtime_streak_hour'] as num?)?.toInt() ?? 22,
       bedtimeStreakMinute:
           (json['bedtime_streak_minute'] as num?)?.toInt() ?? 30,
-      circadianMilestoneEnabled:
-          json['circadian_milestone_enabled'] as bool? ?? true,
-      circadianMilestoneWeekday:
-          (json['circadian_milestone_weekday'] as num?)?.toInt() ??
-              DateTime.sunday,
-      circadianMilestoneHour:
-          (json['circadian_milestone_hour'] as num?)?.toInt() ?? 8,
-      circadianMilestoneMinute:
-          (json['circadian_milestone_minute'] as num?)?.toInt() ?? 0,
       pushNotificationEnabled:
           json['push_notification_enabled'] as bool? ?? true,
     );

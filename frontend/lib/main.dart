@@ -101,11 +101,6 @@ class _SleepWiseAppState extends ConsumerState<SleepWiseApp> {
         iconData = Icons.local_fire_department_rounded;
         break;
 
-      case NotificationType.circadianMilestone:
-        accentColor = AppTheme.secondary;
-        iconData = Icons.emoji_events_rounded;
-        break;
-
       case NotificationType.general:
         accentColor = AppTheme.primary;
         iconData = Icons.notifications_active_rounded;

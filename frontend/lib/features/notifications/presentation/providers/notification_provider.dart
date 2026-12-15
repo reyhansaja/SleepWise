@@ -27,15 +27,6 @@ final currentStreakProvider = Provider<int>((ref) {
   return SleepStats.calculateDailyStreak(records);
 });
 
-/// Menghitung jumlah hari berturut-turut dengan kualitas tidur 'Good'.
-final goodQualityStreakProvider = Provider<int>((ref) {
-  final records =
-      ref.watch(historyProvider).asData?.value ?? const <SleepRecord>[];
-  return SleepStats.calculateDailyStreak(
-    records.where((r) => r.quality == 'Good').toList(),
-  );
-});
-
 class NotificationListNotifier extends Notifier<List<AppNotification>> {
   late final NotificationRepository _repo;
   late final NotificationSchedulerService _scheduler;
@@ -92,11 +83,9 @@ class NotificationListNotifier extends Notifier<List<AppNotification>> {
 
   Future<void> _triggerImmediate(NotificationType type) async {
     final streakDays = ref.read(currentStreakProvider);
-    final goodStreakDays = ref.read(goodQualityStreakProvider);
     final notif = _scheduler.buildNotification(
       type,
       streakDays: streakDays,
-      goodStreakDays: goodStreakDays,
     );
     await addNotification(notif);
     if (!_alive) return;
@@ -114,21 +103,16 @@ class NotificationListNotifier extends Notifier<List<AppNotification>> {
   Future<void> triggerStreak() =>
       _triggerImmediate(NotificationType.bedtimeStreak);
 
-  Future<void> triggerMilestone() =>
-      _triggerImmediate(NotificationType.circadianMilestone);
-
   /// Jadwalkan notifikasi nyata untuk waktu mendatang menggunakan streak aktual user.
   Future<DateTime> scheduleTestNotification(
     NotificationType type, {
     Duration delay = const Duration(seconds: 5),
   }) async {
     final streakDays = ref.read(currentStreakProvider);
-    final goodStreakDays = ref.read(goodQualityStreakProvider);
     return _scheduler.scheduleOneShotTest(
       type: type,
       delay: delay,
       streakDays: streakDays,
-      goodStreakDays: goodStreakDays,
       onFired: (notif) async {
         await addNotification(notif);
       },
@@ -165,10 +149,7 @@ class NotificationSettingsNotifier extends Notifier<NotificationSettings> {
       final records = next.asData?.value;
       if (records == null) return;
       final newStreak = SleepStats.calculateDailyStreak(records);
-      final newGoodStreak = SleepStats.calculateDailyStreak(
-        records.where((r) => r.quality == 'Good').toList(),
-      );
-      _onStreakDataUpdated(newStreak, newGoodStreak);
+      _onStreakDataUpdated(newStreak);
     });
 
     _init();
@@ -187,16 +168,14 @@ class NotificationSettingsNotifier extends Notifier<NotificationSettings> {
     state = settings;
 
     final streakDays = ref.read(currentStreakProvider);
-    final goodStreakDays = ref.read(goodQualityStreakProvider);
     _lastKnownStreak = streakDays;
     await _syncSchedules(
       settings,
       streakDays: streakDays,
-      goodStreakDays: goodStreakDays,
     );
   }
 
-  Future<void> _onStreakDataUpdated(int newStreak, int newGoodStreak) async {
+  Future<void> _onStreakDataUpdated(int newStreak) async {
     if (!_alive) return;
     final previousStreak = _lastKnownStreak;
     _lastKnownStreak = newStreak;
@@ -204,7 +183,6 @@ class NotificationSettingsNotifier extends Notifier<NotificationSettings> {
     await _syncSchedules(
       state,
       streakDays: newStreak,
-      goodStreakDays: newGoodStreak,
     );
 
     // Jika streak bertambah dibanding sesi sebelumnya (misal baru selesai prediksi
@@ -217,13 +195,11 @@ class NotificationSettingsNotifier extends Notifier<NotificationSettings> {
   Future<void> _syncSchedules(
     NotificationSettings settings, {
     int? streakDays,
-    int? goodStreakDays,
   }) async {
     if (!_alive) return;
     await _scheduler.syncSchedules(
       settings,
       streakDays: streakDays ?? ref.read(currentStreakProvider),
-      goodStreakDays: goodStreakDays ?? ref.read(goodQualityStreakProvider),
       onFired: (notif) async {
         if (!_alive) return;
         await ref.read(notificationsProvider.notifier).addNotification(notif);
@@ -256,29 +232,6 @@ class NotificationSettingsNotifier extends Notifier<NotificationSettings> {
         digitalSunsetEnabled: true,
         digitalSunsetHour: hour,
         digitalSunsetMinute: minute,
-      ),
-    );
-  }
-
-  Future<void> toggleCircadianMilestone(bool value) async {
-    if (value) {
-      await _scheduler.requestPermissions();
-    }
-    await _saveAndSync(state.copyWith(circadianMilestoneEnabled: value));
-  }
-
-  Future<void> updateCircadianMilestoneSchedule({
-    required int weekday,
-    required int hour,
-    required int minute,
-  }) async {
-    await _scheduler.requestPermissions();
-    await _saveAndSync(
-      state.copyWith(
-        circadianMilestoneEnabled: true,
-        circadianMilestoneWeekday: weekday,
-        circadianMilestoneHour: hour,
-        circadianMilestoneMinute: minute,
       ),
     );
   }

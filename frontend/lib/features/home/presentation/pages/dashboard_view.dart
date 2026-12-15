@@ -396,10 +396,6 @@ class _ActiveNotificationBanner extends ConsumerWidget {
         accentColor = const Color(0xFFFF5252);
         iconData = Icons.local_fire_department_rounded;
         break;
-      case NotificationType.circadianMilestone:
-        accentColor = AppTheme.secondary;
-        iconData = Icons.emoji_events_rounded;
-        break;
       case NotificationType.general:
         accentColor = AppTheme.primary;
         iconData = Icons.notifications_active_rounded;
