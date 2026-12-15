@@ -189,6 +189,47 @@ class AuthApiTest(unittest.TestCase):
             )
             self.assertEqual(login.status_code, 200)
 
+    def test_profile_update_persists_profile_fields(self):
+        email = f"profile-{uuid.uuid4().hex[:8]}@sleepwise.test"
+        registration = self.client.post(
+            "/api/auth/register",
+            json={
+                "nama_lengkap": "Profil Uji",
+                "email": email,
+                "kata_sandi": self.sandi,
+            },
+        )
+        self.assertEqual(registration.status_code, 201, registration.get_json())
+        token = registration.get_json()["data"]["token"]
+        headers = {"Authorization": f"Bearer {token}"}
+
+        try:
+            response = self.client.post(
+                "/api/auth/profile",
+                headers=headers,
+                json={
+                    "full_name": "Profil Diperbarui",
+                    "username": "profil-uji",
+                    "email": email,
+                    "birth_date": "2000-01-02",
+                    "gender": "Perempuan",
+                    "occupation": "Mahasiswa",
+                    "avatar_id": "avatar-2",
+                },
+            )
+            self.assertEqual(response.status_code, 200, response.get_json())
+            self.assertEqual(response.get_json()["data"]["username"], "profil-uji")
+            self.assertEqual(response.get_json()["data"]["birth_date"], "2000-01-02")
+            self.assertEqual(response.get_json()["data"]["avatar_id"], "avatar-2")
+
+            profile = self.client.get("/api/auth/profile", headers=headers)
+            self.assertEqual(profile.status_code, 200, profile.get_json())
+            self.assertEqual(
+                profile.get_json()["data"]["occupation"], "Mahasiswa"
+            )
+        finally:
+            db.execute("DELETE FROM users WHERE email = %s", (email,))
+
 
 if __name__ == "__main__":
     unittest.main()

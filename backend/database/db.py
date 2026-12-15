@@ -14,6 +14,14 @@ _initialized = False
 _DOWN_COOLDOWN = 5.0
 _down_until = 0.0
 
+_USER_PROFILE_COLUMNS = {
+    "username": "VARCHAR(50) NULL",
+    "birth_date": "DATE NULL",
+    "gender": "VARCHAR(20) NULL",
+    "occupation": "VARCHAR(100) NULL",
+    "avatar_id": "VARCHAR(50) NULL DEFAULT 'default-1'",
+}
+
 
 def get_connection():
     """Kembalikan koneksi MySQL atau None bila tidak tersedia."""
@@ -62,14 +70,17 @@ def query_one(sql: str, params: tuple = ()):
 
 
 def execute(sql: str, params: tuple = ()):
-    """INSERT/UPDATE; kembalikan lastrowid atau None bila DB mati."""
+    """Jalankan perintah tulis; kembalikan ID/rowcount atau None bila gagal."""
     conn = get_connection()
     if conn is None:
         return None
     try:
         cur = conn.cursor()
         cur.execute(sql, params)
-        return cur.lastrowid
+        return cur.lastrowid if cur.lastrowid is not None else cur.rowcount
+    except mysql.connector.Error as exc:
+        log.warning("Gagal menjalankan perintah MySQL: %s", exc)
+        return None
     finally:
         conn.close()
 
@@ -104,6 +115,16 @@ def init_schema() -> bool:
                 ).strip()
                 if cleaned:
                     cur.execute(cleaned)
+
+            # CREATE TABLE IF NOT EXISTS does not add fields to existing users tables.
+            cur.execute("SHOW COLUMNS FROM users")
+            existing_columns = {row[0] for row in cur.fetchall()}
+            for column, definition in _USER_PROFILE_COLUMNS.items():
+                if column not in existing_columns:
+                    cur.execute(
+                        f"ALTER TABLE users ADD COLUMN `{column}` {definition}"
+                    )
+
             _initialized = True
             return True
         except mysql.connector.Error as exc:

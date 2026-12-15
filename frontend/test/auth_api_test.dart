@@ -3,6 +3,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:frontend/features/auth/data/auth_service.dart';
 
 Future<bool> _serverUp() async {
@@ -22,6 +24,33 @@ void main() {
   late bool up;
 
   setUpAll(() async => up = await _serverUp());
+
+  test('profile update reports non-JSON server responses clearly', () async {
+    final api = AuthApi(
+      client: MockClient(
+        (_) async => http.Response('<!doctype html><html></html>', 500),
+      ),
+    );
+
+    await expectLater(
+      api.updateProfile(
+        'token',
+        fullName: 'Profil Uji',
+        username: 'profil-uji',
+        birthDate: '2000-01-02',
+        gender: 'Perempuan',
+        occupation: 'Mahasiswa',
+        avatarId: 'avatar-1',
+      ),
+      throwsA(
+        isA<AuthException>().having(
+          (error) => error.message,
+          'message',
+          contains('HTTP 500'),
+        ),
+      ),
+    );
+  });
 
   test('register lalu login lewat backend', () async {
     if (!up) {

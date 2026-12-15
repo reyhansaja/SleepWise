@@ -60,6 +60,25 @@ class AuthApi {
 
   final http.Client _client;
 
+  Map<String, dynamic> _decodeResponse(http.Response response) {
+    if (response.body.isEmpty) return <String, dynamic>{};
+
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(response.body);
+    } on FormatException {
+      throw AuthException(
+        'Respons server bukan JSON (HTTP ${response.statusCode}). '
+        'Periksa log backend.',
+      );
+    }
+
+    if (decoded is Map<String, dynamic>) return decoded;
+    throw AuthException(
+      'Format respons server tidak valid (HTTP ${response.statusCode}).',
+    );
+  }
+
   Future<AuthUser> login(String email, String kataSandi) =>
       _post('/auth/login', {'email': email, 'kata_sandi': kataSandi});
 
@@ -96,9 +115,7 @@ class AuthApi {
       throw AuthException('Tidak bisa menghubungi server ($apiBase).\n$e');
     }
 
-    final data = res.body.isEmpty
-        ? <String, dynamic>{}
-        : jsonDecode(res.body) as Map<String, dynamic>;
+    final data = _decodeResponse(res);
 
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return data['data'] as Map<String, dynamic>;
@@ -143,9 +160,7 @@ class AuthApi {
       throw AuthException('Tidak bisa menghubungi server ($apiBase).\n$e');
     }
 
-    final data = res.body.isEmpty
-        ? <String, dynamic>{}
-        : jsonDecode(res.body) as Map<String, dynamic>;
+    final data = _decodeResponse(res);
 
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return data['data'] as Map<String, dynamic>;
@@ -178,9 +193,7 @@ class AuthApi {
       throw AuthException('Tidak bisa menghubungi server ($apiBase).\n$e');
     }
 
-    final data = res.body.isEmpty
-        ? <String, dynamic>{}
-        : jsonDecode(res.body) as Map<String, dynamic>;
+    final data = _decodeResponse(res);
 
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return data;
