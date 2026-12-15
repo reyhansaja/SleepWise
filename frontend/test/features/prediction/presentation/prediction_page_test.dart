@@ -59,6 +59,21 @@ Future<void> _tapPredict(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 300));
 }
 
+Future<void> _enterBmiMeasurements(
+  WidgetTester tester, {
+  String heightCm = '170',
+  String weightKg = '65',
+}) async {
+  await tester.enterText(
+    find.byKey(const ValueKey('bmi-height-input')),
+    heightCm,
+  );
+  await tester.enterText(
+    find.byKey(const ValueKey('bmi-weight-input')),
+    weightKg,
+  );
+}
+
 void main() {
   testWidgets('prediction page omits removed descriptions and preview', (
     tester,
@@ -81,6 +96,9 @@ void main() {
   ) async {
     final repo = _FakeRepository();
     await _pumpPage(tester, repo);
+    await _enterBmiMeasurements(tester);
+    await tester.pump();
+    expect(find.text('BMI 22.5 • Normal'), findsOneWidget);
     await _tapPredict(tester);
 
     expect(find.byType(Dialog), findsOneWidget);
@@ -104,6 +122,18 @@ void main() {
     expect(find.text('Good'), findsNothing);
   });
 
+  testWidgets('prediksi memerlukan tinggi dan berat badan', (tester) async {
+    final repo = _FakeRepository();
+    await _pumpPage(tester, repo);
+    await _tapPredict(tester);
+
+    expect(
+      find.text('Masukkan tinggi badan dan berat badan untuk menghitung BMI.'),
+      findsOneWidget,
+    );
+    expect(repo.received, isNull);
+  });
+
   testWidgets('error backend tampil sebagai kotak merah di halaman', (
     tester,
   ) async {
@@ -113,6 +143,7 @@ void main() {
         error: 'Tidak bisa menghubungi server (http://127.0.0.1:5000/api).',
       ),
     );
+    await _enterBmiMeasurements(tester);
     await _tapPredict(tester);
 
     expect(

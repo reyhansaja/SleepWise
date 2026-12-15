@@ -9,6 +9,7 @@ import 'package:frontend/features/onboarding/presentation/providers/onboarding_p
 import 'package:frontend/features/prediction/data/repositories/remote_prediction_repository.dart';
 import 'package:frontend/features/prediction/domain/entities/prediction_input.dart';
 import 'package:frontend/features/prediction/domain/entities/prediction_result.dart';
+import 'package:frontend/features/prediction/domain/usecases/bmi_category.dart';
 import 'package:frontend/features/prediction/domain/usecases/predict_sleep_quality.dart';
 import 'package:frontend/features/prediction/presentation/widgets/bmi_widget.dart';
 import 'package:frontend/features/prediction/presentation/widgets/detak_jantung_widget.dart';
@@ -31,13 +32,37 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
   double _durasiTidur = 7.5;
   double _tingkatStres = 4;
   int _detakJantung = 68;
-  int _bmiIndex = 1; // Normal
+  String _heightInput = '';
+  String _weightInput = '';
   int _langkahHarian = 7000;
 
   bool _loading = false;
   String? _error;
 
   late AnimationController _glowController;
+
+  double? _parseBmiInput(String input) =>
+      double.tryParse(input.trim().replaceAll(',', '.'));
+
+  double? get _bmiValue {
+    final heightCm = _parseBmiInput(_heightInput);
+    final weightKg = _parseBmiInput(_weightInput);
+    if (heightCm == null ||
+        weightKg == null ||
+        heightCm < 80 ||
+        heightCm > 250 ||
+        weightKg < 20 ||
+        weightKg > 300) {
+      return null;
+    }
+
+    return calculateBmiValue(heightCm: heightCm, weightKg: weightKg);
+  }
+
+  String? get _bmiCategory {
+    final bmi = _bmiValue;
+    return bmi == null ? null : bmiCategoryForValue(bmi);
+  }
 
   @override
   void initState() {
@@ -148,8 +173,16 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
                   ),
                   const SizedBox(height: 12),
                   BmiWidget(
-                    selectedIndex: _bmiIndex,
-                    onChanged: (v) => setState(() => _bmiIndex = v),
+                    bmiValue: _bmiValue,
+                    category: _bmiCategory,
+                    onHeightChanged: (value) => setState(() {
+                      _heightInput = value;
+                      _error = null;
+                    }),
+                    onWeightChanged: (value) => setState(() {
+                      _weightInput = value;
+                      _error = null;
+                    }),
                   ),
                   const SizedBox(height: 12),
                   ProfilKlinisWidget(
@@ -314,18 +347,35 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
   }
 
   Future<void> _runPrediction() async {
+    final heightCm = _parseBmiInput(_heightInput);
+    final weightKg = _parseBmiInput(_weightInput);
+    if (heightCm == null || weightKg == null) {
+      setState(() {
+        _error = 'Masukkan tinggi badan dan berat badan untuk menghitung BMI.';
+      });
+      return;
+    }
+    if (heightCm < 80 || heightCm > 250) {
+      setState(() {
+        _error = 'Tinggi badan harus antara 80–250 cm.';
+      });
+      return;
+    }
+    if (weightKg < 20 || weightKg > 300) {
+      setState(() {
+        _error = 'Berat badan harus antara 20–300 kg.';
+      });
+      return;
+    }
+
+    final bmi = calculateBmiValue(heightCm: heightCm, weightKg: weightKg);
     final profile = ref.read(userProfileProvider);
     final input = PredictionInput(
       gender: profile.modelGender,
       age: profile.age,
       sleepDuration: _durasiTidur,
       stressLevel: _tingkatStres.round().clamp(1, 10).toInt(),
-      bmiCategory: const [
-        'Underweight',
-        'Normal',
-        'Overweight',
-        'Obese',
-      ][_bmiIndex.clamp(0, 3).toInt()],
+      bmiCategory: bmiCategoryForValue(bmi),
       heartRate: _detakJantung,
       dailySteps: _langkahHarian,
     );
