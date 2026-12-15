@@ -146,6 +146,9 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
     final settings = ref.watch(notificationSettingsProvider);
     final colors = Theme.of(context).colorScheme;
     final isDark = colors.brightness == Brightness.dark;
+    final hasActiveSchedule = settings.digitalSunsetEnabled ||
+        settings.bedtimeStreakEnabled ||
+        settings.circadianMilestoneEnabled;
 
     Widget chip({
       required IconData icon,
@@ -225,16 +228,16 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
               Icon(
                 Icons.alarm_on_rounded,
                 size: 14,
-                color: settings.pushNotificationEnabled
+                color: hasActiveSchedule
                     ? AppTheme.secondary
                     : colors.onSurfaceVariant,
               ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  settings.pushNotificationEnabled
+                  hasActiveSchedule
                       ? 'Jadwal Otomatis Aktif (Ketuk untuk ubah jam)'
-                      : 'Notifikasi Sistem Nonaktif',
+                      : 'Semua Jadwal Pengingat Nonaktif',
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: colors.onSurfaceVariant,
@@ -297,8 +300,6 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
         context: context,
         initialTime: initialTime,
         helpText: helpText,
-        // Hindari mode input teks otomatis saat double-tap angka agar
-        // TimePickerDialog tidak mengalami constraint 216 <= h <= 204 saat keyboard muncul.
         initialEntryMode: TimePickerEntryMode.dialOnly,
         builder: (pickerContext, child) {
           return MediaQuery.removeViewInsets(
@@ -420,7 +421,9 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                 fontSize: 12,
               ),
               side: BorderSide(
-                color: isSelected ? AppTheme.primary : colors.outline.withValues(alpha: 0.3),
+                color: isSelected
+                    ? AppTheme.primary
+                    : colors.outline.withValues(alpha: 0.3),
               ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
@@ -439,7 +442,6 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
   ) {
     final colors = Theme.of(context).colorScheme;
 
-    // Styling khusus berdasarkan jenis notifikasi yang diminta
     final Color badgeColor;
     final IconData iconData;
     switch (item.type) {
@@ -507,7 +509,6 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Icon container
               Container(
                 width: 44,
                 height: 44,
@@ -518,7 +519,6 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                 child: Icon(iconData, color: badgeColor, size: 22),
               ),
               const SizedBox(width: 12),
-              // Content
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -599,7 +599,11 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.bolt_rounded, size: 12, color: colors.onSurfaceVariant),
+                            Icon(
+                              Icons.bolt_rounded,
+                              size: 12,
+                              color: colors.onSurfaceVariant,
+                            ),
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
@@ -717,7 +721,11 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    const Icon(Icons.info_outline_rounded, size: 14, color: AppTheme.primary),
+                    const Icon(
+                      Icons.info_outline_rounded,
+                      size: 14,
+                      color: AppTheme.primary,
+                    ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
@@ -744,7 +752,10 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
-                  child: const Text('Tutup', style: TextStyle(fontWeight: FontWeight.w600)),
+                  child: const Text(
+                    'Tutup',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 ),
               ),
             ],
@@ -881,7 +892,7 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  'Pilih "Sekarang" untuk uji langsung atau "Jadwal 5 dtk" untuk menguji notifikasi terjadwal nyata (muncul di status bar & aplikasi):',
+                  'Pilih "Sekarang" untuk uji langsung atau "Jadwal 5 dtk" untuk menguji notifikasi terjadwal nyata (tetap muncul di status bar meski aplikasi ditutup):',
                   style: TextStyle(fontSize: 12),
                 ),
                 const SizedBox(height: 12),
@@ -1003,189 +1014,169 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: colors.outline.withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(2),
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: colors.outline.withValues(alpha: 0.3),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 18),
-                  const Text(
-                    'Pengaturan Jadwal Notifikasi',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Jadwal ini berjalan otomatis setiap hari/minggu di aplikasi & sistem perangkat.',
-                    style:
-                        TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
-                  ),
-                  const SizedBox(height: 16),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Batas Layar Pra-Tidur (Digital Sunset)',
+                    const SizedBox(height: 18),
+                    const Text(
+                      'Pengaturan Jadwal Notifikasi',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Jadwal aktif otomatis menampilkan notifikasi di perangkat meskipun aplikasi ditutup.',
                       style:
-                          TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                          TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
                     ),
-                    subtitle: Row(
-                      children: [
-                        Text(
-                          'Setiap hari pukul ${settings.digitalSunsetTimeFormatted}',
-                          style: const TextStyle(fontSize: 11.5),
-                        ),
-                        const SizedBox(width: 8),
-                        TextButton(
-                          onPressed: () =>
-                              _pickDigitalSunsetTime(context, settings),
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            minimumSize: const Size(0, 26),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    const SizedBox(height: 16),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'Batas Layar Pra-Tidur (Digital Sunset)',
+                        style:
+                            TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Row(
+                        children: [
+                          Text(
+                            'Setiap hari pukul ${settings.digitalSunsetTimeFormatted}',
+                            style: const TextStyle(fontSize: 11.5),
                           ),
-                          child: const Text(
-                            'Ubah Jam',
-                            style: TextStyle(fontSize: 11),
+                          const SizedBox(width: 8),
+                          TextButton(
+                            onPressed: () =>
+                                _pickDigitalSunsetTime(context, settings),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              minimumSize: const Size(0, 26),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: const Text(
+                              'Ubah Jam',
+                              style: TextStyle(fontSize: 11),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
+                      value: settings.digitalSunsetEnabled,
+                      activeThumbColor: AppTheme.accentOrange,
+                      onChanged: (val) {
+                        ref
+                            .read(notificationSettingsProvider.notifier)
+                            .toggleDigitalSunset(val);
+                      },
                     ),
-                    value: settings.digitalSunsetEnabled,
-                    activeThumbColor: AppTheme.accentOrange,
-                    onChanged: (val) {
-                      ref
-                          .read(notificationSettingsProvider.notifier)
-                          .toggleDigitalSunset(val);
-                    },
-                  ),
-                  const Divider(height: 1),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Streak Tidur Tepat Waktu',
-                      style:
-                          TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Row(
-                      children: [
-                        Text(
-                          'Setiap hari pukul ${settings.bedtimeStreakTimeFormatted}',
-                          style: const TextStyle(fontSize: 11.5),
-                        ),
-                        const SizedBox(width: 8),
-                        TextButton(
-                          onPressed: () =>
-                              _pickBedtimeStreakTime(context, settings),
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            minimumSize: const Size(0, 26),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'Streak Tidur Tepat Waktu',
+                        style:
+                            TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Row(
+                        children: [
+                          Text(
+                            'Setiap hari pukul ${settings.bedtimeStreakTimeFormatted}',
+                            style: const TextStyle(fontSize: 11.5),
                           ),
-                          child: const Text(
-                            'Ubah Jam',
-                            style: TextStyle(fontSize: 11),
+                          const SizedBox(width: 8),
+                          TextButton(
+                            onPressed: () =>
+                                _pickBedtimeStreakTime(context, settings),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              minimumSize: const Size(0, 26),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: const Text(
+                              'Ubah Jam',
+                              style: TextStyle(fontSize: 11),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
+                      value: settings.bedtimeStreakEnabled,
+                      activeThumbColor: const Color(0xFFFF5252),
+                      onChanged: (val) {
+                        ref
+                            .read(notificationSettingsProvider.notifier)
+                            .toggleBedtimeStreak(val);
+                      },
                     ),
-                    value: settings.bedtimeStreakEnabled,
-                    activeThumbColor: const Color(0xFFFF5252),
-                    onChanged: (val) {
-                      ref
-                          .read(notificationSettingsProvider.notifier)
-                          .toggleBedtimeStreak(val);
-                    },
-                  ),
-                  const Divider(height: 1),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Pencapaian Target Sirkadian',
-                      style:
-                          TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 6,
-                      children: [
-                        DropdownButton<int>(
-                          value: settings.circadianMilestoneWeekday,
-                          isDense: true,
-                          underline: const SizedBox.shrink(),
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: colors.onSurface,
-                            fontWeight: FontWeight.w600,
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'Pencapaian Target Sirkadian',
+                        style:
+                            TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        children: [
+                          DropdownButton<int>(
+                            value: settings.circadianMilestoneWeekday,
+                            isDense: true,
+                            underline: const SizedBox.shrink(),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: colors.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            items: List.generate(7, (idx) {
+                              return DropdownMenuItem(
+                                value: idx + 1,
+                                child: Text('Tiap ${weekdayNames[idx]}'),
+                              );
+                            }),
+                            onChanged: (day) {
+                              if (day == null) return;
+                              ref
+                                  .read(notificationSettingsProvider.notifier)
+                                  .updateCircadianMilestoneSchedule(
+                                    weekday: day,
+                                    hour: settings.circadianMilestoneHour,
+                                    minute: settings.circadianMilestoneMinute,
+                                  );
+                            },
                           ),
-                          items: List.generate(7, (idx) {
-                            return DropdownMenuItem(
-                              value: idx + 1,
-                              child: Text('Tiap ${weekdayNames[idx]}'),
-                            );
-                          }),
-                          onChanged: (day) {
-                            if (day == null) return;
-                            ref
-                                .read(notificationSettingsProvider.notifier)
-                                .updateCircadianMilestoneSchedule(
-                                  weekday: day,
-                                  hour: settings.circadianMilestoneHour,
-                                  minute: settings.circadianMilestoneMinute,
-                                );
-                          },
-                        ),
-                        Text(
-                          'pukul ${settings.circadianMilestoneTimeFormatted}',
-                          style: const TextStyle(fontSize: 11.5),
-                        ),
-                        TextButton(
-                          onPressed: () =>
-                              _pickMilestoneTime(context, settings),
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            minimumSize: const Size(0, 26),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          Text(
+                            'pukul ${settings.circadianMilestoneTimeFormatted}',
+                            style: const TextStyle(fontSize: 11.5),
                           ),
-                          child: const Text(
-                            'Ubah Jam',
-                            style: TextStyle(fontSize: 11),
+                          TextButton(
+                            onPressed: () =>
+                                _pickMilestoneTime(context, settings),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              minimumSize: const Size(0, 26),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: const Text(
+                              'Ubah Jam',
+                              style: TextStyle(fontSize: 11),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
+                      value: settings.circadianMilestoneEnabled,
+                      activeThumbColor: AppTheme.secondary,
+                      onChanged: (val) {
+                        ref
+                            .read(notificationSettingsProvider.notifier)
+                            .toggleCircadianMilestone(val);
+                      },
                     ),
-                    value: settings.circadianMilestoneEnabled,
-                    activeThumbColor: AppTheme.secondary,
-                    onChanged: (val) {
-                      ref
-                          .read(notificationSettingsProvider.notifier)
-                          .toggleCircadianMilestone(val);
-                    },
-                  ),
-                  const Divider(height: 1),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Notifikasi Push Sistem (Status Bar)',
-                      style:
-                          TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: const Text(
-                      'Tampilkan notifikasi di perangkat meski aplikasi ditutup',
-                      style: TextStyle(fontSize: 11),
-                    ),
-                    value: settings.pushNotificationEnabled,
-                    activeThumbColor: AppTheme.primary,
-                    onChanged: (val) {
-                      ref
-                          .read(notificationSettingsProvider.notifier)
-                          .togglePushNotifications(val);
-                    },
-                  ),
-                ],
+                  ],
                 ),
               ),
             );

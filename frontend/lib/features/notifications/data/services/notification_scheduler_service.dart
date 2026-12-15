@@ -24,6 +24,8 @@ class NotificationSchedulerService {
     color: Color(0xFFFF9F43),
     importance: Importance.max,
     priority: Priority.high,
+    visibility: NotificationVisibility.public,
+    category: AndroidNotificationCategory.reminder,
     playSound: true,
     enableVibration: true,
   );
@@ -36,6 +38,8 @@ class NotificationSchedulerService {
     color: Color(0xFFFF5252),
     importance: Importance.high,
     priority: Priority.high,
+    visibility: NotificationVisibility.public,
+    category: AndroidNotificationCategory.reminder,
     playSound: true,
     enableVibration: true,
   );
@@ -48,6 +52,8 @@ class NotificationSchedulerService {
     color: Color(0xFF4ECDC4),
     importance: Importance.high,
     priority: Priority.high,
+    visibility: NotificationVisibility.public,
+    category: AndroidNotificationCategory.reminder,
     playSound: true,
     enableVibration: true,
   );
@@ -101,7 +107,12 @@ class NotificationSchedulerService {
 
   Future<void> initialize({bool requestPermissions = true}) async {
     _ensureTimezoneInitialized();
-    if (_initialized) return;
+    if (_initialized) {
+      if (requestPermissions) {
+        await this.requestPermissions();
+      }
+      return;
+    }
 
     const androidSettings = AndroidInitializationSettings('ic_stat_sleepwise');
     const darwinSettings = DarwinInitializationSettings(
@@ -137,6 +148,8 @@ class NotificationSchedulerService {
       );
       _pluginAvailable = true;
 
+      await _createAndroidNotificationChannels();
+
       if (requestPermissions) {
         await this.requestPermissions();
       }
@@ -148,6 +161,30 @@ class NotificationSchedulerService {
     }
 
     _initialized = true;
+  }
+
+  Future<void> _createAndroidNotificationChannels() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    if (androidPlugin == null) return;
+
+    for (final details in const [
+      _channelDigitalSunset,
+      _channelStreak,
+      _channelMilestone,
+    ]) {
+      await androidPlugin.createNotificationChannel(
+        AndroidNotificationChannel(
+          details.channelId,
+          details.channelName,
+          description: details.channelDescription,
+          importance: details.importance,
+          playSound: details.playSound,
+          enableVibration: details.enableVibration,
+        ),
+      );
+    }
   }
 
   Future<bool> requestPermissions() async {
@@ -304,13 +341,13 @@ class NotificationSchedulerService {
   }
 
   /// Sinkronkan seluruh jadwal (OS notification + foreground timer)
-  /// berdasarkan [NotificationSettings].
+  /// agar otomatis tampil di perangkat meskipun aplikasi ditutup.
   Future<void> syncSchedules(
     NotificationSettings settings, {
     required FutureOr<void> Function(AppNotification notification) onFired,
     bool enableForegroundTimers = true,
   }) async {
-    await initialize(requestPermissions: false);
+    await initialize(requestPermissions: true);
     if (_disposed) return;
 
     _cancelForegroundTimers();
@@ -321,22 +358,20 @@ class NotificationSchedulerService {
         settings.digitalSunsetHour,
         settings.digitalSunsetMinute,
       );
-      if (settings.pushNotificationEnabled) {
-        final sample = buildNotification(
-          NotificationType.digitalSunset,
-          customTriggerReason:
-              'Terjadwal harian pukul ${settings.digitalSunsetTimeFormatted}',
-        );
-        await _scheduleOsNotification(
-          id: digitalSunsetId,
-          title: sample.title,
-          body: sample.message,
-          scheduledDate: nextDate,
-          type: NotificationType.digitalSunset,
-          payload: 'digitalSunset',
-          matchComponents: DateTimeComponents.time,
-        );
-      }
+      final sample = buildNotification(
+        NotificationType.digitalSunset,
+        customTriggerReason:
+            'Terjadwal harian pukul ${settings.digitalSunsetTimeFormatted}',
+      );
+      await _scheduleOsNotification(
+        id: digitalSunsetId,
+        title: sample.title,
+        body: sample.message,
+        scheduledDate: nextDate,
+        type: NotificationType.digitalSunset,
+        payload: 'digitalSunset',
+        matchComponents: DateTimeComponents.time,
+      );
       if (enableForegroundTimers) {
         _scheduleForegroundRecurring(
           key: 'digital_sunset',
@@ -360,22 +395,20 @@ class NotificationSchedulerService {
         settings.bedtimeStreakHour,
         settings.bedtimeStreakMinute,
       );
-      if (settings.pushNotificationEnabled) {
-        final sample = buildNotification(
-          NotificationType.bedtimeStreak,
-          customTriggerReason:
-              'Terjadwal harian pukul ${settings.bedtimeStreakTimeFormatted}',
-        );
-        await _scheduleOsNotification(
-          id: bedtimeStreakId,
-          title: sample.title,
-          body: sample.message,
-          scheduledDate: nextDate,
-          type: NotificationType.bedtimeStreak,
-          payload: 'bedtimeStreak',
-          matchComponents: DateTimeComponents.time,
-        );
-      }
+      final sample = buildNotification(
+        NotificationType.bedtimeStreak,
+        customTriggerReason:
+            'Terjadwal harian pukul ${settings.bedtimeStreakTimeFormatted}',
+      );
+      await _scheduleOsNotification(
+        id: bedtimeStreakId,
+        title: sample.title,
+        body: sample.message,
+        scheduledDate: nextDate,
+        type: NotificationType.bedtimeStreak,
+        payload: 'bedtimeStreak',
+        matchComponents: DateTimeComponents.time,
+      );
       if (enableForegroundTimers) {
         _scheduleForegroundRecurring(
           key: 'bedtime_streak',
@@ -400,22 +433,20 @@ class NotificationSchedulerService {
         settings.circadianMilestoneHour,
         settings.circadianMilestoneMinute,
       );
-      if (settings.pushNotificationEnabled) {
-        final sample = buildNotification(
-          NotificationType.circadianMilestone,
-          customTriggerReason:
-              'Terjadwal setiap ${settings.circadianMilestoneWeekdayLabel} pukul ${settings.circadianMilestoneTimeFormatted}',
-        );
-        await _scheduleOsNotification(
-          id: circadianMilestoneId,
-          title: sample.title,
-          body: sample.message,
-          scheduledDate: nextDate,
-          type: NotificationType.circadianMilestone,
-          payload: 'circadianMilestone',
-          matchComponents: DateTimeComponents.dayOfWeekAndTime,
-        );
-      }
+      final sample = buildNotification(
+        NotificationType.circadianMilestone,
+        customTriggerReason:
+            'Terjadwal setiap ${settings.circadianMilestoneWeekdayLabel} pukul ${settings.circadianMilestoneTimeFormatted}',
+      );
+      await _scheduleOsNotification(
+        id: circadianMilestoneId,
+        title: sample.title,
+        body: sample.message,
+        scheduledDate: nextDate,
+        type: NotificationType.circadianMilestone,
+        payload: 'circadianMilestone',
+        matchComponents: DateTimeComponents.dayOfWeekAndTime,
+      );
       if (enableForegroundTimers) {
         _scheduleForegroundRecurring(
           key: 'circadian_milestone',
@@ -437,11 +468,10 @@ class NotificationSchedulerService {
   }
 
   /// Jadwalkan notifikasi satu kali dengan jeda tertentu (misal 5 detik untuk
-  /// uji coba nyata), sehingga muncul baik di status bar OS maupun di app.
+  /// uji coba nyata), otomatis muncul di status bar OS meski aplikasi ditutup.
   Future<DateTime> scheduleOneShotTest({
     required NotificationType type,
     required Duration delay,
-    required bool pushEnabled,
     required FutureOr<void> Function(AppNotification notification) onFired,
     bool enableForegroundTimer = true,
   }) async {
@@ -452,23 +482,21 @@ class NotificationSchedulerService {
     final notif = buildNotification(type, customTriggerReason: triggerReason);
     final scheduledAt = tz.TZDateTime.now(tz.local).add(delay);
 
-    if (pushEnabled) {
-      final id = _nextOneShotId++;
-      if (delay <= Duration.zero) {
-        await showImmediateOsNotification(
-          id: id,
-          notification: notif,
-        );
-      } else {
-        await _scheduleOsNotification(
-          id: id,
-          title: notif.title,
-          body: notif.message,
-          scheduledDate: scheduledAt,
-          type: type,
-          payload: type.name,
-        );
-      }
+    final id = _nextOneShotId++;
+    if (delay <= Duration.zero) {
+      await showImmediateOsNotification(
+        id: id,
+        notification: notif,
+      );
+    } else {
+      await _scheduleOsNotification(
+        id: id,
+        title: notif.title,
+        body: notif.message,
+        scheduledDate: scheduledAt,
+        type: type,
+        payload: type.name,
+      );
     }
 
     if (enableForegroundTimer && !_disposed) {
@@ -492,7 +520,7 @@ class NotificationSchedulerService {
     required int id,
     required AppNotification notification,
   }) async {
-    await initialize(requestPermissions: false);
+    await initialize(requestPermissions: true);
     if (!_pluginAvailable) return;
 
     try {
@@ -555,7 +583,7 @@ class NotificationSchedulerService {
     } on MissingPluginException {
       _pluginAvailable = false;
     } catch (_) {
-      // Fallback bila izin exact alarm ditolak oleh perangkat Android 14+.
+      // Fallback bila izin exact alarm dibatasi oleh perangkat Android 14+.
       try {
         await _plugin.zonedSchedule(
           id: id,

@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -9,6 +8,7 @@ import 'core/navigation/app_routes.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
 import 'features/auth/data/auth_service.dart';
+import 'features/notifications/data/services/notification_scheduler_service.dart';
 import 'features/notifications/domain/entities/app_notification.dart';
 import 'features/notifications/presentation/providers/notification_provider.dart';
 import 'features/onboarding/presentation/providers/onboarding_provider.dart';
@@ -20,11 +20,16 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   final savedUser = AuthSession.loadSaved(prefs);
 
+  // Inisialisasi layanan notifikasi lokal & minta izin OS sejak awal
+  final notificationScheduler = NotificationSchedulerService();
+  await notificationScheduler.initialize(requestPermissions: true);
+
   runApp(
     ProviderScope(
       overrides: [
         initialAuthUserProvider.overrideWithValue(savedUser),
         sharedPreferencesProvider.overrideWithValue(prefs),
+        notificationSchedulerProvider.overrideWithValue(notificationScheduler),
       ],
       child: SleepWiseApp(
         initialRoute: savedUser != null
@@ -170,7 +175,6 @@ class _SleepWiseAppState extends ConsumerState<SleepWiseApp> {
 
   @override
   Widget build(BuildContext context) {
-    // Pantau status tema dari Riverpod
     final isDarkMode = ref.watch(themeModeProvider);
 
     // Sinkronisasi jadwal notifikasi otomatis

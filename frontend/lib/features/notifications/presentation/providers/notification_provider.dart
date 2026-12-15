@@ -76,13 +76,10 @@ class NotificationListNotifier extends Notifier<List<AppNotification>> {
     await addNotification(notif);
     if (!_alive) return;
 
-    final settings = ref.read(notificationSettingsProvider);
-    if (settings.pushNotificationEnabled) {
-      await _scheduler.showImmediateOsNotification(
-        id: DateTime.now().millisecondsSinceEpoch.remainder(100000),
-        notification: notif,
-      );
-    }
+    await _scheduler.showImmediateOsNotification(
+      id: DateTime.now().millisecondsSinceEpoch.remainder(100000),
+      notification: notif,
+    );
     _scheduler.emitForegroundAlert(notif);
   }
 
@@ -95,16 +92,15 @@ class NotificationListNotifier extends Notifier<List<AppNotification>> {
   Future<void> triggerMilestone() =>
       _triggerImmediate(NotificationType.circadianMilestone);
 
-  /// Jadwalkan notifikasi nyata untuk waktu mendatang (misal 5 detik / 1 menit).
+  /// Jadwalkan notifikasi nyata untuk waktu mendatang (muncul di status bar OS
+  /// meskipun aplikasi langsung ditutup setelah dijadwalkan).
   Future<DateTime> scheduleTestNotification(
     NotificationType type, {
     Duration delay = const Duration(seconds: 5),
   }) async {
-    final settings = ref.read(notificationSettingsProvider);
     return _scheduler.scheduleOneShotTest(
       type: type,
       delay: delay,
-      pushEnabled: settings.pushNotificationEnabled,
       onFired: (notif) async {
         await addNotification(notif);
       },
@@ -138,8 +134,12 @@ class NotificationSettingsNotifier extends Notifier<NotificationSettings> {
   }
 
   Future<void> _init() async {
-    final settings = await _repo.getSettings();
+    final saved = await _repo.getSettings();
     if (!_alive) return;
+    final settings = saved.copyWith(pushNotificationEnabled: true);
+    if (!saved.pushNotificationEnabled) {
+      await _repo.updateSettings(settings);
+    }
     state = settings;
     await _syncSchedules(settings);
   }
@@ -156,10 +156,11 @@ class NotificationSettingsNotifier extends Notifier<NotificationSettings> {
   }
 
   Future<void> _saveAndSync(NotificationSettings updated) async {
-    await _repo.updateSettings(updated);
+    final normalized = updated.copyWith(pushNotificationEnabled: true);
+    await _repo.updateSettings(normalized);
     if (!_alive) return;
-    state = updated;
-    await _syncSchedules(updated);
+    state = normalized;
+    await _syncSchedules(normalized);
   }
 
   Future<void> toggleDigitalSunset(bool value) async {
@@ -219,13 +220,6 @@ class NotificationSettingsNotifier extends Notifier<NotificationSettings> {
         circadianMilestoneMinute: minute,
       ),
     );
-  }
-
-  Future<void> togglePushNotifications(bool value) async {
-    if (value) {
-      await _scheduler.requestPermissions();
-    }
-    await _saveAndSync(state.copyWith(pushNotificationEnabled: value));
   }
 }
 
