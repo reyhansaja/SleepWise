@@ -26,6 +26,8 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   late String _gender;
   late String _occupation;
   late String _avatarId;
+  
+  bool _isInitialized = false;
 
   final List<String> _occupationOptions = const [
     'Mahasiswa',
@@ -39,17 +41,28 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   @override
   void initState() {
     super.initState();
-    final profile = ref.read(userProfileProvider);
-    _fullNameController = TextEditingController(text: profile.fullName);
-    _usernameController = TextEditingController(text: profile.username);
-    _emailController = TextEditingController(text: profile.email);
+    _fullNameController = TextEditingController();
+    _usernameController = TextEditingController();
+    _emailController = TextEditingController();
+  }
 
-    _birthDate = profile.birthDate;
-    _gender = profile.gender;
-    _occupation = _occupationOptions.contains(profile.occupation)
-        ? profile.occupation
-        : _occupationOptions.first;
-    _avatarId = profile.avatarId;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_isInitialized) {
+      final profile = ref.watch(userProfileProvider);
+      _fullNameController.text = profile.fullName;
+      _usernameController.text = profile.username;
+      _emailController.text = profile.email;
+
+      _birthDate = profile.birthDate;
+      _gender = profile.gender;
+      _occupation = _occupationOptions.contains(profile.occupation)
+          ? profile.occupation
+          : _occupationOptions.first;
+      _avatarId = profile.avatarId;
+      _isInitialized = true;
+    }
   }
 
   @override

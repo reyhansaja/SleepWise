@@ -17,7 +17,7 @@ class _FakeRepository implements PredictionRepository {
     received = input;
     if (error != null) throw PredictionException(error!);
     return const PredictionResult(
-      label: 'Kualitas tidur baik',
+      label: 'Good',
       confidence: 0.91,
       probabilities: {'Average': 0.05, 'Good': 0.91, 'Poor': 0.04},
       recommendations: ['Pertahankan jadwal tidur.'],
@@ -60,14 +60,15 @@ void main() {
     await _pumpPage(tester, repo);
     await _tapPredict(tester);
 
-    expect(find.text('Kualitas tidur baik'), findsOneWidget);
+    expect(find.text('Good'), findsOneWidget);
     expect(find.text('91%'), findsOneWidget);
     expect(find.text('Pertahankan jadwal tidur.'), findsOneWidget);
-    expect(find.textContaining('Model: Random Forest'), findsOneWidget);
+    expect(find.textContaining('Tingkat keyakinan analisis'), findsOneWidget);
     expect(find.text('Input di luar rentang data latih'), findsOneWidget);
     expect(find.textContaining('heart_rate = 62'), findsOneWidget);
     expect(repo.received?.bmiCategory, 'Normal');
-    expect(repo.received?.physicalActivityLevel, 45);
+    expect(repo.received?.age, DateTime.now().year - 2002);
+    expect(repo.received?.gender, 'Female');
   });
 
   testWidgets('error backend tampil sebagai kotak merah di halaman', (tester) async {

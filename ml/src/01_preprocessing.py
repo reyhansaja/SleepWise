@@ -11,6 +11,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.compose import ColumnTransformer
 
@@ -30,13 +32,11 @@ def load_raw_data(filepath: str) -> pd.DataFrame:
 
 def clean_dataset(df: pd.DataFrame, drop_feature_duplicates: bool = False) -> pd.DataFrame:
     """
-    Membersihkan data:
-    1. Memeriksa integritas kolom 'Person ID'.
-    2. Menangani nilai kosong pada 'Sleep Disorder' (diisi 'None' = tidak ada gangguan tidur).
-    3. Standarisasi 'BMI Category' ('Normal Weight' disatukan menjadi 'Normal').
-    4. Memecah 'Blood Pressure' menjadi 'Systolic_BP' dan 'Diastolic_BP' (tipe int).
-    5. Menghapus baris duplikat (opsional/terdokumentasi).
-    6. Menambahkan label target 3 kategori (Poor, Average, Good) sesuai antarmuka SleepWise.
+    Membersihkan data untuk skema 7 fitur SleepWise:
+    1. Menghapus kolom 'Person ID' jika ada.
+    2. Standarisasi 'BMI Category' ('Normal Weight' disatukan menjadi 'Normal').
+    3. Menghapus baris duplikat (opsional/terdokumentasi).
+    4. Menambahkan label target 3 kategori (Poor, Average, Good) dari 'Quality of Sleep'.
     """
     df_cleaned = df.copy()
 
@@ -44,25 +44,13 @@ def clean_dataset(df: pd.DataFrame, drop_feature_duplicates: bool = False) -> pd
     if 'Person ID' in df_cleaned.columns:
         df_cleaned.drop(columns=['Person ID'], inplace=True)
 
-    # 2. Imputasi nilai kosong pada Sleep Disorder
-    # Pada dataset asli, responden tanpa gangguan tidur tercatat NaN
-    missing_disorder = df_cleaned['Sleep Disorder'].isnull().sum()
-    df_cleaned['Sleep Disorder'] = df_cleaned['Sleep Disorder'].fillna('None')
-    print(f"[INFO] Mengisi {missing_disorder} nilai kosong pada 'Sleep Disorder' dengan 'None'.")
+    # 2. Standarisasi kategori BMI ('Normal Weight' -> 'Normal')
+    if 'BMI Category' in df_cleaned.columns:
+        df_cleaned['BMI Category'] = df_cleaned['BMI Category'].replace({
+            'Normal Weight': 'Normal'
+        })
 
-    # 3. Standarisasi kategori BMI ('Normal Weight' -> 'Normal')
-    df_cleaned['BMI Category'] = df_cleaned['BMI Category'].replace({
-        'Normal Weight': 'Normal'
-    })
-
-    # 4. Split fitur gabungan Blood Pressure menjadi Systolic dan Diastolic
-    if 'Blood Pressure' in df_cleaned.columns:
-        bp_split = df_cleaned['Blood Pressure'].astype(str).str.split('/', expand=True)
-        df_cleaned['Systolic_BP'] = bp_split[0].astype(int)
-        df_cleaned['Diastolic_BP'] = bp_split[1].astype(int)
-        df_cleaned.drop(columns=['Blood Pressure'], inplace=True)
-
-    # 5. Penanganan Duplikat
+    # 3. Penanganan Duplikat
     # Pada survei klinis/gaya hidup, responden berbeda dapat memiliki nilai atribut yang sama.
     # Jika drop_feature_duplicates=True, baris dengan atribut kembar akan dieliminasi.
     duplicate_count = df_cleaned.duplicated().sum()
@@ -73,7 +61,7 @@ def clean_dataset(df: pd.DataFrame, drop_feature_duplicates: bool = False) -> pd
     else:
         print("[INFO] Seluruh data responden dipertahankan untuk representasi populasi.")
 
-    # 6. Pemetaan Target Klasifikasi 3 Kategori (SleepWise UI Alignment)
+    # 4. Pemetaan Target Klasifikasi 3 Kategori (SleepWise UI Alignment)
     # Poor (1-5), Average (6), Good (7-10)
     def map_sleep_quality(score):
         if score <= 5:
@@ -83,11 +71,11 @@ def clean_dataset(df: pd.DataFrame, drop_feature_duplicates: bool = False) -> pd
         else:
             return 'Good'
 
-    df_cleaned['Sleep_Quality_Class'] = df_cleaned['Quality of Sleep'].apply(map_sleep_quality)
-
-    print(f"[INFO] Data cleaning selesai. Ukuran akhir: {df_cleaned.shape}")
-    print("[INFO] Distribusi Target 'Sleep_Quality_Class':")
-    print(df_cleaned['Sleep_Quality_Class'].value_counts())
+    if 'Quality of Sleep' in df_cleaned.columns:
+        df_cleaned['Sleep_Quality_Class'] = df_cleaned['Quality of Sleep'].apply(map_sleep_quality)
+        print(f"[INFO] Data cleaning selesai. Ukuran akhir: {df_cleaned.shape}")
+        print("[INFO] Distribusi Target 'Sleep_Quality_Class':")
+        print(df_cleaned['Sleep_Quality_Class'].value_counts())
 
     return df_cleaned
 
@@ -125,13 +113,13 @@ def generate_eda_figures(df_cleaned: pd.DataFrame, output_dir: str):
     axes[1, 0].set_xlabel("Kategori Kualitas Tidur")
     axes[1, 0].set_ylabel("Skor Stres (1-10)")
 
-    # D. Aktivitas Fisik vs Detak Jantung
+    # D. Langkah Harian vs Detak Jantung
     sns.scatterplot(
-        x='Physical Activity Level', y='Heart Rate', hue='Sleep_Quality_Class',
+        x='Daily Steps', y='Heart Rate', hue='Sleep_Quality_Class',
         data=df_cleaned, ax=axes[1, 1], palette={'Good': '#16a34a', 'Average': '#d97706', 'Poor': '#dc2626'}
     )
-    axes[1, 1].set_title("Aktivitas Fisik vs Detak Jantung", fontsize=13, fontweight='bold')
-    axes[1, 1].set_xlabel("Tingkat Aktivitas Fisik (Menit/Hari)")
+    axes[1, 1].set_title("Langkah Harian vs Detak Jantung", fontsize=13, fontweight='bold')
+    axes[1, 1].set_xlabel("Langkah Harian (Steps/Hari)")
     axes[1, 1].set_ylabel("Detak Jantung (BPM)")
 
     plt.tight_layout()
@@ -154,11 +142,19 @@ def generate_eda_figures(df_cleaned: pd.DataFrame, output_dir: str):
 
 
 def build_preprocessor(categorical_features: list, numerical_features: list) -> ColumnTransformer:
-    """Membangun ColumnTransformer dengan OneHotEncoder dan StandardScaler."""
+    """Membangun ColumnTransformer dengan imputasi nilai kosong, OneHotEncoder, dan StandardScaler."""
+    cat_pipe = Pipeline([
+        ('imputer', SimpleImputer(strategy='most_frequent')),
+        ('ohe', OneHotEncoder(handle_unknown='ignore', sparse_output=False)),
+    ])
+    num_pipe = Pipeline([
+        ('imputer', SimpleImputer(strategy='median')),
+        ('scaler', StandardScaler()),
+    ])
     preprocessor = ColumnTransformer(
         transformers=[
-            ('cat', OneHotEncoder(handle_unknown='ignore', sparse_output=False), categorical_features),
-            ('num', StandardScaler(), numerical_features)
+            ('cat', cat_pipe, categorical_features),
+            ('num', num_pipe, numerical_features)
         ],
         remainder='drop'
     )
@@ -187,11 +183,10 @@ def run_pipeline(raw_csv_path: str, base_dir: str, drop_duplicates: bool = False
     # 2. Buat EDA Visualizations
     generate_eda_figures(cleaned_df, figures_dir)
 
-    # 3. Fitur dan Target
-    categorical_features = ['Gender', 'Occupation', 'BMI Category', 'Sleep Disorder']
+    # 3. Fitur dan Target (7 fitur utama SleepWise)
+    categorical_features = ['Gender', 'BMI Category']
     numerical_features = [
-        'Age', 'Sleep Duration', 'Physical Activity Level', 'Stress Level',
-        'Heart Rate', 'Daily Steps', 'Systolic_BP', 'Diastolic_BP'
+        'Age', 'Sleep Duration', 'Stress Level', 'Heart Rate', 'Daily Steps'
     ]
     target_column = 'Sleep_Quality_Class'
 

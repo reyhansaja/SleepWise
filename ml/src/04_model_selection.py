@@ -64,11 +64,24 @@ def load_artifacts(base_dir: str) -> dict:
             "preprocessor": preprocessor,
         }
 
+    raw_train_path = os.path.join(processed_dir, "X_train_raw.csv")
+    feature_ranges = {}
+    if os.path.exists(raw_train_path):
+        raw_train = pd.read_csv(raw_train_path)
+        for col in raw_train.columns:
+            series = raw_train[col]
+            if str(series.dtype) in {"object", "category"}:
+                feature_ranges[col] = {"type": "categorical", "values": sorted(map(str, series.dropna().unique()))}
+            else:
+                feature_ranges[col] = {"type": "numeric", "min": round(float(series.min()), 4),
+                                       "max": round(float(series.max()), 4)}
+
     data = {
         "X_train": pd.read_csv(os.path.join(processed_dir, "X_train.csv")),
         "X_test": pd.read_csv(os.path.join(processed_dir, "X_test.csv")),
         "y_train": pd.read_csv(os.path.join(processed_dir, "y_train.csv")).squeeze(),
         "y_test": pd.read_csv(os.path.join(processed_dir, "y_test.csv")).squeeze(),
+        "feature_ranges": feature_ranges,
     }
     print(f"[INFO] Data split identik: train {data['X_train'].shape[0]} baris, "
           f"test {data['X_test'].shape[0]} baris, {data['X_train'].shape[1]} fitur.")
@@ -204,6 +217,7 @@ def save_selected_metadata(best_key: str, artifacts: dict, results: dict, table:
         "categorical_features": artifacts["feature_meta"]["categorical_features"],
         "numerical_features": artifacts["feature_meta"]["numerical_features"],
         "all_feature_names": artifacts["feature_meta"]["all_feature_names"],
+        "feature_ranges": artifacts.get("feature_ranges", {}),
         "cv": best["cv"],
         "test_metrics": {k: best["test"][k] for k in METRIC_KEYS},
         "comparison": table.reset_index().to_dict(orient="records"),
@@ -308,24 +322,21 @@ def test_prediction_with_new_input(pipeline: Pipeline, metadata: dict, models: d
     samples = [
         {
             "label": "Tidur cukup, stres rendah",
-            "data": {"Gender": "Female", "Age": 29, "Occupation": "Nurse", "Sleep Duration": 8.0,
-                     "Physical Activity Level": 70, "Stress Level": 3, "BMI Category": "Normal",
-                     "Heart Rate": 62, "Daily Steps": 9000, "Systolic_BP": 118,
-                     "Diastolic_BP": 76, "Sleep Disorder": "None"},
+            "data": {"Gender": "Female", "Age": 29, "Sleep Duration": 8.0,
+                     "Stress Level": 3, "BMI Category": "Normal",
+                     "Heart Rate": 62, "Daily Steps": 9000},
         },
         {
             "label": "Durasi kurang, stres tinggi",
-            "data": {"Gender": "Male", "Age": 41, "Occupation": "Salesperson", "Sleep Duration": 5.5,
-                     "Physical Activity Level": 30, "Stress Level": 9, "BMI Category": "Overweight",
-                     "Heart Rate": 82, "Daily Steps": 3000, "Systolic_BP": 132,
-                     "Diastolic_BP": 88, "Sleep Disorder": "Insomnia"},
+            "data": {"Gender": "Male", "Age": 41, "Sleep Duration": 5.5,
+                     "Stress Level": 9, "BMI Category": "Overweight",
+                     "Heart Rate": 82, "Daily Steps": 3000},
         },
         {
-            "label": "Sedang, aktivitas tinggi",
-            "data": {"Gender": "Male", "Age": 35, "Occupation": "Engineer", "Sleep Duration": 6.5,
-                     "Physical Activity Level": 90, "Stress Level": 6, "BMI Category": "Normal",
-                     "Heart Rate": 70, "Daily Steps": 12000, "Systolic_BP": 125,
-                     "Diastolic_BP": 82, "Sleep Disorder": "None"},
+            "label": "Sedang, langkah tinggi",
+            "data": {"Gender": "Male", "Age": 35, "Sleep Duration": 6.5,
+                     "Stress Level": 6, "BMI Category": "Normal",
+                     "Heart Rate": 70, "Daily Steps": 12000},
         },
     ]
 

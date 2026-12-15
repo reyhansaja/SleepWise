@@ -10,12 +10,13 @@ import 'package:frontend/features/prediction/data/repositories/remote_prediction
 import 'package:frontend/features/prediction/domain/entities/prediction_input.dart';
 import 'package:frontend/features/prediction/domain/entities/prediction_result.dart';
 import 'package:frontend/features/prediction/domain/usecases/predict_sleep_quality.dart';
-import 'package:frontend/features/prediction/presentation/widgets/aktivitas_fisik_widget.dart';
 import 'package:frontend/features/prediction/presentation/widgets/bmi_widget.dart';
 import 'package:frontend/features/prediction/presentation/widgets/detak_jantung_widget.dart';
 import 'package:frontend/features/prediction/presentation/widgets/durasi_tidur_widget.dart';
 import 'package:frontend/features/prediction/presentation/widgets/profil_klinis_widget.dart';
 import 'package:frontend/features/prediction/presentation/widgets/tingkat_stres_widget.dart';
+import 'package:frontend/features/profile/presentation/providers/user_profile_provider.dart';
+import 'package:frontend/features/wearable/presentation/providers/ble_wearable_provider.dart';
 
 class PredictionPage extends ConsumerStatefulWidget {
   const PredictionPage({super.key});
@@ -26,31 +27,27 @@ class PredictionPage extends ConsumerStatefulWidget {
 
 class _PredictionPageState extends ConsumerState<PredictionPage>
     with SingleTickerProviderStateMixin {
-  // ── State variabel: nama & tipe mengikuti skema dataset ──
+  // ── State variabel: 7 fitur utama dataset SleepWise ──
   double _durasiTidur = 7.5;
-  int _aktivitasFisikIndex = 1; // 0 Ringan, 1 Sedang, 2 Intensif -> menit
   double _tingkatStres = 4;
   int _detakJantung = 68;
   int _bmiIndex = 1; // Normal
-  String _gender = 'Male';
-  int _usia = 30;
-  String _pekerjaan = 'Engineer';
   int _langkahHarian = 7000;
-  int _sistolik = 120;
-  int _diastolik = 80;
 
   bool _loading = false;
   String? _error;
   PredictionResult? _result;
-
-  /// Indeks widget aktivitas -> menit/hari (skala kolom Physical Activity Level).
-  static const List<int> _aktivitasMenit = [20, 45, 90];
 
   late AnimationController _glowController;
 
   @override
   void initState() {
     super.initState();
+    final ble = ref.read(bleWearableProvider);
+    if (ble.isConnected) {
+      if (ble.heartRate != null) _detakJantung = ble.heartRate!;
+      if (ble.dailySteps != null) _langkahHarian = ble.dailySteps!.clamp(0, 20000);
+    }
     _glowController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 2),
@@ -66,6 +63,19 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
   @override
   Widget build(BuildContext context) {
     final isDarkMode = ref.watch(themeModeProvider);
+    final profile = ref.watch(userProfileProvider);
+    final usia = profile.age;
+    final ble = ref.watch(bleWearableProvider);
+
+    ref.listen<BleWearableState>(bleWearableProvider, (prev, next) {
+      if (!mounted) return;
+      if (next.heartRate != null && next.heartRate != prev?.heartRate) {
+        setState(() => _detakJantung = next.heartRate!);
+      }
+      if (next.dailySteps != null && next.dailySteps != prev?.dailySteps) {
+        setState(() => _langkahHarian = next.dailySteps!.clamp(0, 20000));
+      }
+    });
 
     return Scaffold(
       body: SafeArea(
@@ -80,15 +90,39 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
                 delegate: SliverChildListDelegate([
                   const SizedBox(height: 12),
                   _buildTitleSection(),
+                  if (ble.isConnected) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: AppTheme.success.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                        border: Border.all(color: AppTheme.success.withValues(alpha: 0.4)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.bluetooth_connected, color: AppTheme.success, size: 16),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Smartwatch terhubung (${ble.deviceName ?? 'BLE'})'
+                              '${ble.heartRate != null ? ' • HR: ${ble.heartRate} bpm' : ''}'
+                              '${ble.dailySteps != null ? ' • Steps: ${ble.dailySteps}' : ''}',
+                              style: const TextStyle(
+                                color: AppTheme.success,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 20),
                   DurasiTidurWidget(
                     value: _durasiTidur,
                     onChanged: (v) => setState(() => _durasiTidur = v),
-                  ),
-                  const SizedBox(height: 12),
-                  AktivitasFisikWidget(
-                    selectedIndex: _aktivitasFisikIndex,
-                    onChanged: (v) => setState(() => _aktivitasFisikIndex = v),
                   ),
                   const SizedBox(height: 12),
                   TingkatStresWidget(
@@ -107,18 +141,10 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
                   ),
                   const SizedBox(height: 12),
                   ProfilKlinisWidget(
-                    gender: _gender,
-                    age: _usia,
-                    occupation: _pekerjaan,
+                    gender: profile.modelGender,
+                    age: usia,
                     dailySteps: _langkahHarian,
-                    systolicBp: _sistolik,
-                    diastolicBp: _diastolik,
-                    onGenderChanged: (v) => setState(() => _gender = v),
-                    onAgeChanged: (v) => setState(() => _usia = v),
-                    onOccupationChanged: (v) => setState(() => _pekerjaan = v),
                     onDailyStepsChanged: (v) => setState(() => _langkahHarian = v),
-                    onSystolicChanged: (v) => setState(() => _sistolik = v),
-                    onDiastolicChanged: (v) => setState(() => _diastolik = v),
                   ),
                   const SizedBox(height: 20),
                   if (_error != null) ...[
@@ -358,20 +384,16 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
   }
 
   Future<void> _runPrediction() async {
+    final profile = ref.read(userProfileProvider);
     final input = PredictionInput(
-      gender: _gender,
-      age: _usia,
-      occupation: _pekerjaan,
+      gender: profile.modelGender,
+      age: profile.age,
       sleepDuration: _durasiTidur,
-      physicalActivityLevel: _aktivitasMenit[
-          _aktivitasFisikIndex.clamp(0, _aktivitasMenit.length - 1).toInt()],
       stressLevel: _tingkatStres.round().clamp(1, 10).toInt(),
       bmiCategory: const ['Underweight', 'Normal', 'Overweight', 'Obese'][
           _bmiIndex.clamp(0, 3).toInt()],
       heartRate: _detakJantung,
       dailySteps: _langkahHarian,
-      systolicBp: _sistolik,
-      diastolicBp: _diastolik,
     );
 
     setState(() {
@@ -446,7 +468,7 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
           const SizedBox(height: 4),
           Text(
             result.guardrailApplied
-                ? 'Hasil disesuaikan ke "Perlu perhatian" berdasarkan aturan klinis'
+                ? 'Hasil disesuaikan ke "Poor" berdasarkan aturan klinis'
                 : 'Tingkat keyakinan analisis • ${result.confidencePercent}%',
             style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11),
           ),

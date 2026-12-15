@@ -113,6 +113,7 @@ class AuthApi {
     String token, {
     required String fullName,
     required String username,
+    String? email,
     required String birthDate,
     required String gender,
     required String occupation,
@@ -130,6 +131,7 @@ class AuthApi {
             body: jsonEncode({
               'full_name': fullName,
               'username': username,
+              if (email != null && email.isNotEmpty) 'email': email,
               'birth_date': birthDate,
               'gender': gender,
               'occupation': occupation,

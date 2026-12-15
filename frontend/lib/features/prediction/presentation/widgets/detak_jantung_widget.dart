@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/widgets/section_card.dart';
 
-class DetakJantungWidget extends StatelessWidget {
+class DetakJantungWidget extends StatefulWidget {
   final int value;
   final ValueChanged<int> onChanged;
 
@@ -13,14 +13,58 @@ class DetakJantungWidget extends StatelessWidget {
     required this.onChanged,
   });
 
+  @override
+  State<DetakJantungWidget> createState() => _DetakJantungWidgetState();
+}
+
+class _DetakJantungWidgetState extends State<DetakJantungWidget> {
+  late final TextEditingController _controller;
+  late final FocusNode _focusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: '${widget.value}');
+    _focusNode = FocusNode();
+    _focusNode.addListener(() {
+      if (!_focusNode.hasFocus) {
+        final parsed = int.tryParse(_controller.text);
+        if (parsed == null) {
+          _controller.text = '${widget.value}';
+        } else {
+          final clamped = parsed.clamp(30, 220);
+          if (clamped != parsed) {
+            _controller.text = '$clamped';
+            widget.onChanged(clamped);
+          }
+        }
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant DetakJantungWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != oldWidget.value && !_focusNode.hasFocus) {
+      _controller.text = '${widget.value}';
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
   String get _statusText {
-    if (value >= 60 && value <= 100) return 'Normal: 60-100';
-    if (value < 60) return 'Rendah';
+    if (widget.value >= 60 && widget.value <= 100) return 'Normal: 60-100';
+    if (widget.value < 60) return 'Rendah';
     return 'Tinggi';
   }
 
   Color get _statusColor {
-    if (value >= 60 && value <= 100) return AppTheme.success;
+    if (widget.value >= 60 && widget.value <= 100) return AppTheme.success;
     return AppTheme.warning;
   }
 
@@ -115,7 +159,8 @@ class DetakJantungWidget extends StatelessWidget {
                   border: Border.all(color: colors.outlineVariant),
                 ),
                 child: TextField(
-                  controller: TextEditingController(text: '$value'),
+                  controller: _controller,
+                  focusNode: _focusNode,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   textAlign: TextAlign.center,
@@ -131,7 +176,7 @@ class DetakJantungWidget extends StatelessWidget {
                   ),
                   onChanged: (text) {
                     final parsed = int.tryParse(text);
-                    if (parsed != null) onChanged(parsed);
+                    if (parsed != null) widget.onChanged(parsed);
                   },
                 ),
               ),
@@ -157,6 +202,20 @@ class DetakJantungWidget extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: AppTheme.spacingSm),
+          Slider(
+            value: widget.value.clamp(40, 140).toDouble(),
+            min: 40,
+            max: 140,
+            divisions: 100,
+            activeColor: AppTheme.accentPink,
+            onChanged: (v) {
+              final rounded = v.round();
+              _focusNode.unfocus();
+              _controller.text = '$rounded';
+              widget.onChanged(rounded);
+            },
           ),
         ],
       ),

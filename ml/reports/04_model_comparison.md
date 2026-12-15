@@ -22,8 +22,8 @@
 
 | Model | CV F1-weighted | Test Accuracy | Test Precision (w) | Test Recall (w) | Test F1 (w) | Test F1 (macro) |
 |:---|:---:|:---:|:---:|:---:|:---:|:---:|
-| Random Forest **(terpilih)** | 98.68% ± 1.26% | 100.00% | 100.00% | 100.00% | 100.00% | 100.00% |
-| Decision Tree | 98.64% ± 0.70% | 98.67% | 98.73% | 98.67% | 98.46% | 88.11% |
+| Random Forest **(terpilih)** | 98.30% ± 1.85% | 100.00% | 100.00% | 100.00% | 100.00% | 100.00% |
+| Decision Tree | 98.28% ± 1.98% | 100.00% | 100.00% | 100.00% | 100.00% | 100.00% |
 
 Grafik: `reports\figures\04_model_comparison.png`  
 Data mentah tabel: `reports\04_model_comparison.csv`
@@ -32,9 +32,9 @@ Data mentah tabel: `reports\04_model_comparison.csv`
 
 ## 3. Model Terpilih
 
-**Random Forest** (`random_forest`), dipilih karena CV `f1_weighted` = **98.68%**
-(± 1.26%), dibanding Decision Tree
-98.64% pada lipatan yang sama.
+**Random Forest** (`random_forest`), dipilih karena CV `f1_weighted` = **98.30%**
+(± 1.85%), dibanding Decision Tree
+98.28% pada lipatan yang sama.
 
 Seleksi memakai skor validasi silang, bukan skor test set, agar pemilihan tidak
 memanfaatkan data uji (*optimistic selection bias*).

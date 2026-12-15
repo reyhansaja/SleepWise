@@ -9,15 +9,11 @@ import 'package:http/testing.dart';
 const _input = PredictionInput(
   gender: 'Female',
   age: 34,
-  occupation: 'Nurse',
   sleepDuration: 6.5,
-  physicalActivityLevel: 45,
   stressLevel: 7,
   bmiCategory: 'Overweight',
   heartRate: 82,
   dailySteps: 6500,
-  systolicBp: 125,
-  diastolicBp: 82,
 );
 
 void main() {
@@ -51,18 +47,14 @@ void main() {
     expect(sent, {
       'gender': 'Female',
       'age': 34,
-      'occupation': 'Nurse',
       'sleep_duration': 6.5,
-      'physical_activity_level': 45,
       'stress_level': 7,
       'bmi_category': 'Overweight',
       'heart_rate': 82,
       'daily_steps': 6500,
-      'systolic_bp': 125,
-      'diastolic_bp': 82,
     });
-    expect(result.label, 'Perlu perhatian');
-    expect(result.modelLabel, 'Kualitas tidur cukup');
+    expect(result.label, 'Poor');
+    expect(result.modelLabel, 'Average');
     expect(result.guardrailApplied, isTrue);
     expect(result.confidencePercent, 62);
     expect(result.modelName, 'Random Forest');

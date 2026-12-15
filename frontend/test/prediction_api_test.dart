@@ -34,16 +34,12 @@ void main() {
     final repo = RemotePredictionRepository();
     final result = await repo.predict(const PredictionInput(
       gender: 'Male',
-      age: 45,
-      occupation: 'Engineer',
+      age: 30,
       sleepDuration: 5,
-      physicalActivityLevel: 30,
       stressLevel: 9,
-      bmiCategory: 'Overweight',
       heartRate: 88,
+      bmiCategory: 'Overweight',
       dailySteps: 3000,
-      systolicBp: 130,
-      diastolicBp: 85,
     ));
 
     expect(result.label, isNotEmpty);
@@ -52,16 +48,12 @@ void main() {
 
     final good = await repo.predict(const PredictionInput(
       gender: 'Female',
-      age: 32,
-      occupation: 'Teacher',
+      age: 29,
       sleepDuration: 8.5,
-      physicalActivityLevel: 60,
       stressLevel: 2,
-      bmiCategory: 'Normal',
       heartRate: 60,
+      bmiCategory: 'Normal',
       dailySteps: 9000,
-      systolicBp: 118,
-      diastolicBp: 76,
     ));
     expect(good.label, isNotEmpty);
   }, timeout: const Timeout(Duration(seconds: 60)));
@@ -72,19 +64,15 @@ void main() {
       return;
     }
 
-    final repo = RemotePredictionRepository();
+    final repo = ApiPredictionRepository();
     final result = await repo.predict(const PredictionInput(
       gender: 'Male',
-      age: 45,
-      occupation: 'Engineer',
+      age: 25,
       sleepDuration: 0,
-      physicalActivityLevel: 30,
       stressLevel: 1,
-      bmiCategory: 'Underweight',
       heartRate: 30,
-      dailySteps: 3000,
-      systolicBp: 120,
-      diastolicBp: 80,
+      bmiCategory: 'Underweight',
+      dailySteps: 1000,
     ));
     expect(result.label, isNotEmpty);
     expect(result.confidence, inInclusiveRange(0.0, 1.0));

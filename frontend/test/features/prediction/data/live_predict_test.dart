@@ -26,20 +26,16 @@ void main() {
     const input = PredictionInput(
       gender: 'Male',
       age: 45,
-      occupation: 'Engineer',
       sleepDuration: 7.5,
-      physicalActivityLevel: 60,
       stressLevel: 2,
       bmiCategory: 'Normal',
       heartRate: 65,
       dailySteps: 9000,
-      systolicBp: 120,
-      diastolicBp: 80,
     );
 
     final result = await RemotePredictionRepository().predict(input);
 
-    expect(result.label, isIn(['Kualitas tidur baik', 'Kualitas tidur cukup', 'Perlu perhatian']));
+    expect(result.label, isIn(['Good', 'Average', 'Poor']));
     expect(result.modelName, isNotEmpty);
     expect(result.confidence, inInclusiveRange(0.0, 1.0));
     expect(result.probabilities.values.reduce((a, b) => a + b), closeTo(1.0, 0.01));
