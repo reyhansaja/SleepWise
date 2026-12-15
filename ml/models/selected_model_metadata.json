@@ -1,9 +1,9 @@
 {
   "model_key": "decision_tree",
   "model_name": "Decision Tree",
-  "selection_metric": "cv_f1_weighted",
-  "selection_rule": "dipilih manual dari halaman ML Training",
-  "pipeline_path": "C:\\code\\sleepwise\\SleepWise\\ml\\models\\selected_pipeline.joblib",
+  "selection_metric": "f1_weighted",
+  "selection_rule": "cv_f1_weighted > test_f1_weighted > cv_f1_macro",
+  "pipeline_path": "C:\\ListPc\\PBL\\SleepWise\\ml\\models\\selected_pipeline.joblib",
   "classes": [
     "Average",
     "Good",
@@ -14,6 +14,18 @@
     "BMI Category"
   ],
   "numerical_features": [
+    "Age",
+    "Sleep Duration",
+    "Stress Level",
+    "Heart Rate",
+    "Daily Steps"
+  ],
+  "all_feature_names": [
+    "Gender_Female",
+    "Gender_Male",
+    "BMI Category_Normal",
+    "BMI Category_Obese",
+    "BMI Category_Overweight",
     "Age",
     "Sleep Duration",
     "Stress Level",
@@ -38,85 +50,75 @@
     },
     "Age": {
       "type": "numeric",
-      "min": 18.0,
-      "max": 60.0
+      "min": 27.0,
+      "max": 59.0
     },
     "Sleep Duration": {
       "type": "numeric",
-      "min": 3.0,
-      "max": 10.5
+      "min": 5.8,
+      "max": 8.5
     },
     "Stress Level": {
       "type": "numeric",
-      "min": 1.0,
-      "max": 10.0
+      "min": 3.0,
+      "max": 8.0
     },
     "Heart Rate": {
       "type": "numeric",
-      "min": 48.0,
-      "max": 125.0
+      "min": 65.0,
+      "max": 86.0
     },
     "Daily Steps": {
       "type": "numeric",
-      "min": 500.0,
-      "max": 20000.0
+      "min": 3000.0,
+      "max": 10000.0
     }
   },
-  "all_feature_names": [
-    "Gender_Female",
-    "Gender_Male",
-    "BMI Category_Normal",
-    "BMI Category_Obese",
-    "BMI Category_Overweight",
-    "Age",
-    "Sleep Duration",
-    "Stress Level",
-    "Heart Rate",
-    "Daily Steps"
-  ],
   "cv": {
     "folds": 5,
-    "accuracy_mean": 0.8735266224088877,
-    "accuracy_std": 0.020733414131288732,
-    "f1_weighted_mean": 0.8724853038299543,
-    "f1_weighted_std": 0.02196938590716856,
-    "f1_macro_mean": 0.8726098237153798
+    "accuracy_mean": 0.9831638418079096,
+    "accuracy_std": 0.018567382095232045,
+    "f1_weighted_mean": 0.9828254274485972,
+    "f1_weighted_std": 0.019782346922305686,
+    "f1_macro_mean": 0.9516575207614635,
+    "f1_macro_std": 0.058800906250809686
   },
   "test_metrics": {
-    "accuracy": 0.8496732026143791,
-    "precision_weighted": 0.8486534429930657,
-    "recall_weighted": 0.8496732026143791,
-    "f1_weighted": 0.8487727662484944,
-    "f1_macro": 0.8487727662484944
+    "accuracy": 1.0,
+    "precision_weighted": 1.0,
+    "recall_weighted": 1.0,
+    "f1_weighted": 1.0,
+    "precision_macro": 1.0,
+    "recall_macro": 1.0,
+    "f1_macro": 1.0
   },
   "comparison": [
     {
-      "model": "Random Forest",
-      "model_key": "random_forest",
-      "cv_f1_weighted": 0.8724853038299543,
-      "cv_f1_weighted_std": 0.02196938590716856,
-      "cv_accuracy": 0.8735266224088877,
-      "cv_f1_macro": 0.8726098237153798,
-      "test_accuracy": 0.8496732026143791,
-      "test_precision_weighted": 0.8486534429930657,
-      "test_recall_weighted": 0.8496732026143791,
-      "test_f1_weighted": 0.8487727662484944,
-      "test_f1_macro": 0.8487727662484944
-    },
-    {
       "model": "Decision Tree",
       "model_key": "decision_tree",
-      "cv_f1_weighted": 0.8260299536357243,
-      "cv_f1_weighted_std": 0.010388882520053452,
-      "cv_accuracy": 0.8259314456035767,
-      "cv_f1_macro": 0.8260686586811283,
-      "test_accuracy": 0.8300653594771242,
-      "test_precision_weighted": 0.8281761006289308,
-      "test_recall_weighted": 0.8300653594771242,
-      "test_f1_weighted": 0.828954049251079,
-      "test_f1_macro": 0.8289540492510789
+      "cv_f1_weighted": 0.9828254274485972,
+      "cv_f1_weighted_std": 0.019782346922305686,
+      "cv_accuracy": 0.9831638418079096,
+      "cv_f1_macro": 0.9516575207614635,
+      "test_accuracy": 1.0,
+      "test_precision_weighted": 1.0,
+      "test_recall_weighted": 1.0,
+      "test_f1_weighted": 1.0,
+      "test_f1_macro": 1.0
+    },
+    {
+      "model": "Random Forest",
+      "model_key": "random_forest",
+      "cv_f1_weighted": 0.9784384150903731,
+      "cv_f1_weighted_std": 0.014049444126597603,
+      "cv_accuracy": 0.9766101694915253,
+      "cv_f1_macro": 0.9085396870470499,
+      "test_accuracy": 1.0,
+      "test_precision_weighted": 1.0,
+      "test_recall_weighted": 1.0,
+      "test_f1_weighted": 1.0,
+      "test_f1_macro": 1.0
     }
   ],
-  "selected_at": "2026-12-09T18:20:13+00:00",
-  "source_run": "20261209181527-7b2c8b"
+  "selected_at": "2026-12-15T15:49:24+00:00"
 }

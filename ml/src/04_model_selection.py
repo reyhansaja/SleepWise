@@ -70,7 +70,7 @@ def load_artifacts(base_dir: str) -> dict:
         raw_train = pd.read_csv(raw_train_path)
         for col in raw_train.columns:
             series = raw_train[col]
-            if str(series.dtype) in {"object", "category"}:
+            if not pd.api.types.is_numeric_dtype(series):
                 feature_ranges[col] = {"type": "categorical", "values": sorted(map(str, series.dropna().unique()))}
             else:
                 feature_ranges[col] = {"type": "numeric", "min": round(float(series.min()), 4),

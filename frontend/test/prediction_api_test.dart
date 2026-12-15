@@ -11,7 +11,9 @@ import 'package:frontend/features/prediction/domain/entities/prediction_input.da
 Future<bool> _serverUp() async {
   try {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 2);
-    final res = await (await client.getUrl(Uri.parse('$apiBase/health'))).close();
+    final res = await (await client.getUrl(
+      Uri.parse('$apiBase/health'),
+    )).close();
     await res.drain<void>();
     client.close();
     return res.statusCode == 200;
@@ -32,29 +34,33 @@ void main() {
     }
 
     final repo = RemotePredictionRepository();
-    final result = await repo.predict(const PredictionInput(
-      gender: 'Male',
-      age: 30,
-      sleepDuration: 5,
-      stressLevel: 9,
-      heartRate: 88,
-      bmiCategory: 'Overweight',
-      dailySteps: 3000,
-    ));
+    final result = await repo.predict(
+      const PredictionInput(
+        gender: 'Male',
+        age: 30,
+        sleepDuration: 5,
+        stressLevel: 9,
+        heartRate: 88,
+        bmiCategory: 'Overweight',
+        dailySteps: 3000,
+      ),
+    );
 
     expect(result.label, isNotEmpty);
     expect(result.confidence, inInclusiveRange(0.0, 1.0));
     expect(result.recommendations, isNotEmpty);
 
-    final good = await repo.predict(const PredictionInput(
-      gender: 'Female',
-      age: 29,
-      sleepDuration: 8.5,
-      stressLevel: 2,
-      heartRate: 60,
-      bmiCategory: 'Normal',
-      dailySteps: 9000,
-    ));
+    final good = await repo.predict(
+      const PredictionInput(
+        gender: 'Female',
+        age: 29,
+        sleepDuration: 8.5,
+        stressLevel: 2,
+        heartRate: 60,
+        bmiCategory: 'Normal',
+        dailySteps: 9000,
+      ),
+    );
     expect(good.label, isNotEmpty);
   }, timeout: const Timeout(Duration(seconds: 60)));
 
@@ -64,16 +70,18 @@ void main() {
       return;
     }
 
-    final repo = ApiPredictionRepository();
-    final result = await repo.predict(const PredictionInput(
-      gender: 'Male',
-      age: 25,
-      sleepDuration: 0,
-      stressLevel: 1,
-      heartRate: 30,
-      bmiCategory: 'Underweight',
-      dailySteps: 1000,
-    ));
+    final repo = RemotePredictionRepository();
+    final result = await repo.predict(
+      const PredictionInput(
+        gender: 'Male',
+        age: 25,
+        sleepDuration: 0,
+        stressLevel: 1,
+        heartRate: 30,
+        bmiCategory: 'Underweight',
+        dailySteps: 1000,
+      ),
+    );
     expect(result.label, isNotEmpty);
     expect(result.confidence, inInclusiveRange(0.0, 1.0));
   }, timeout: const Timeout(Duration(seconds: 60)));
