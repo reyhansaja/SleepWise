@@ -159,6 +159,8 @@ void main() {
       expect(find.text('Pengingat & Streak'), findsOneWidget);
       expect(find.text('Sirkadian'), findsNothing);
       expect(find.text('Pencapaian Target Sirkadian'), findsNothing);
+      expect(find.byTooltip('Uji & Jadwalkan Notifikasi'), findsNothing);
+      expect(find.text('Simulasikan Pemicu'), findsNothing);
     });
 
     testWidgets('Dashboard displays active notification banner, bell icon, and foreground alert', (tester) async {
