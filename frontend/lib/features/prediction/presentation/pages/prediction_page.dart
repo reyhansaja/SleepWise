@@ -36,7 +36,6 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
 
   bool _loading = false;
   String? _error;
-  PredictionResult? _result;
 
   late AnimationController _glowController;
 
@@ -45,8 +44,12 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
     super.initState();
     final ble = ref.read(bleWearableProvider);
     if (ble.isConnected) {
-      if (ble.heartRate != null) _detakJantung = ble.heartRate!;
-      if (ble.dailySteps != null) _langkahHarian = ble.dailySteps!.clamp(0, 20000);
+      if (ble.heartRate != null) {
+        _detakJantung = ble.heartRate!;
+      }
+      if (ble.dailySteps != null) {
+        _langkahHarian = ble.dailySteps!.clamp(0, 20000);
+      }
     }
     _glowController = AnimationController(
       vsync: this,
@@ -93,15 +96,24 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
                   if (ble.isConnected) ...[
                     const SizedBox(height: 12),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: AppTheme.success.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                        border: Border.all(color: AppTheme.success.withValues(alpha: 0.4)),
+                        border: Border.all(
+                          color: AppTheme.success.withValues(alpha: 0.4),
+                        ),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.bluetooth_connected, color: AppTheme.success, size: 16),
+                          const Icon(
+                            Icons.bluetooth_connected,
+                            color: AppTheme.success,
+                            size: 16,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -144,19 +156,14 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
                     gender: profile.modelGender,
                     age: usia,
                     dailySteps: _langkahHarian,
-                    onDailyStepsChanged: (v) => setState(() => _langkahHarian = v),
+                    onDailyStepsChanged: (v) =>
+                        setState(() => _langkahHarian = v),
                   ),
                   const SizedBox(height: 20),
                   if (_error != null) ...[
                     _buildErrorBox(),
                     const SizedBox(height: 16),
                   ],
-                  if (_result != null) ...[
-                    _buildResultCard(),
-                    const SizedBox(height: 16),
-                  ],
-                  _buildBioFeedbackPreview(),
-                  const SizedBox(height: 20),
                   _buildCtaButton(),
                   const SizedBox(height: 24),
                 ]),
@@ -189,13 +196,6 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
                     color: colors.onSurface,
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  'Prediksi Kualitas',
-                  style: TextStyle(
-                    color: colors.onSurfaceVariant,
-                    fontSize: 12,
                   ),
                 ),
               ],
@@ -237,69 +237,7 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          'Masukkan metrik harian untuk kalkulasi biomarker istirahat & pemulihan saraf Anda malam ini.',
-          style: TextStyle(
-            color: colors.onSurfaceVariant,
-            fontSize: 13,
-            height: 1.5,
-          ),
-        ),
       ],
-    );
-  }
-
-  // ── Bio-Feedback Preview ──
-  Widget _buildBioFeedbackPreview() {
-    final colors = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.all(AppTheme.spacingLg),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-        border: Border.all(color: AppTheme.primary.withValues(alpha: 0.3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: AppTheme.primary.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-            ),
-            child: Text(
-              'BIO-FEEDBACK PREVIEW',
-              style: TextStyle(
-                color: AppTheme.primaryLight,
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.2,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Data Siap Dikomputasi',
-            style: TextStyle(
-              color: colors.onSurface,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Sistem akan memetakan risiko gangguan kualitas tidur Anda.',
-            style: TextStyle(
-              color: colors.onSurfaceVariant,
-              fontSize: 12,
-              height: 1.4,
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -364,14 +302,6 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
                           ),
                         ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '⚡ Dihitung otomatis di server • Hasil tersimpan untuk riwayat',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.7),
-                          fontSize: 10,
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -390,8 +320,12 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
       age: profile.age,
       sleepDuration: _durasiTidur,
       stressLevel: _tingkatStres.round().clamp(1, 10).toInt(),
-      bmiCategory: const ['Underweight', 'Normal', 'Overweight', 'Obese'][
-          _bmiIndex.clamp(0, 3).toInt()],
+      bmiCategory: const [
+        'Underweight',
+        'Normal',
+        'Overweight',
+        'Obese',
+      ][_bmiIndex.clamp(0, 3).toInt()],
       heartRate: _detakJantung,
       dailySteps: _langkahHarian,
     );
@@ -402,16 +336,19 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
     });
 
     try {
-      final predict = PredictSleepQuality(ref.read(predictionRepositoryProvider));
+      final predict = PredictSleepQuality(
+        ref.read(predictionRepositoryProvider),
+      );
       final token = ref.read(authSessionProvider)?.token;
       final result = await predict(input, token: token);
       if (!mounted) return;
       ref.invalidate(historyProvider);
       ref.read(onboardingProvider.notifier).completeStep('first_predict');
-      setState(() {
-        _result = result;
-        _loading = false;
-      });
+      setState(() => _loading = false);
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => _buildResultDialog(dialogContext, result),
+      );
     } on PredictionException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -427,107 +364,221 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
     }
   }
 
-  // ── Kartu hasil inferensi model ──
-  Widget _buildResultCard() {
-    final result = _result!;
-    final colors = Theme.of(context).colorScheme;
+  Widget _buildResultDialog(
+    BuildContext dialogContext,
+    PredictionResult result,
+  ) {
+    final colors = Theme.of(dialogContext).colorScheme;
+    final statusColor = result.guardrailApplied || result.label == 'Poor'
+        ? AppTheme.error
+        : result.label == 'Average'
+        ? AppTheme.warning
+        : AppTheme.success;
+    final statusIcon = result.label == 'Good'
+        ? Icons.nights_stay_rounded
+        : result.label == 'Average'
+        ? Icons.bedtime_rounded
+        : Icons.self_improvement_rounded;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppTheme.spacingLg),
-      decoration: BoxDecoration(
-        color: AppTheme.primary.withValues(alpha: 0.12),
+    return Dialog(
+      backgroundColor: colors.surface,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-        border: Border.all(color: AppTheme.primary.withValues(alpha: 0.4)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480, maxHeight: 700),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: Text(
-                  result.label,
+              Align(
+                alignment: Alignment.centerRight,
+                child: IconButton(
+                  tooltip: 'Tutup hasil',
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ),
+              Center(
+                child: Container(
+                  width: 68,
+                  height: 68,
+                  decoration: BoxDecoration(
+                    gradient: AppTheme.primaryGradient,
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppTheme.primary.withValues(alpha: 0.3),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Icon(statusIcon, color: Colors.white, size: 34),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Hasil Prediksi Tidur',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: colors.onSurface,
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Ringkasan kualitas tidur dan rekomendasi untukmu',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
+              ),
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+                  border: Border.all(
+                    color: statusColor.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Kualitas tidur',
+                            style: TextStyle(
+                              color: colors.onSurfaceVariant,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            result.label,
+                            style: TextStyle(
+                              color: statusColor,
+                              fontSize: 23,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          if (result.guardrailApplied) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'Hasil disesuaikan berdasarkan aturan klinis.',
+                              style: TextStyle(
+                                color: statusColor,
+                                fontSize: 11,
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Container(
+                      width: 76,
+                      height: 76,
+                      decoration: BoxDecoration(
+                        color: colors.surface,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: statusColor.withValues(alpha: 0.5),
+                          width: 2,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            '${result.confidencePercent}%',
+                            style: TextStyle(
+                              color: statusColor,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            'keyakinan',
+                            style: TextStyle(
+                              color: colors.onSurfaceVariant,
+                              fontSize: 9,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (result.recommendations.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Text(
+                  'Rekomendasi untukmu',
                   style: TextStyle(
                     color: colors.onSurface,
-                    fontSize: 16,
+                    fontSize: 15,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-              ),
-              Text(
-                '${result.confidencePercent}%',
-                style: const TextStyle(
-                  color: AppTheme.primaryLight,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
+                const SizedBox(height: 10),
+                for (final item in result.recommendations)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainerHighest.withValues(
+                          alpha: 0.55,
+                        ),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.check_circle_rounded,
+                            color: colors.primary,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              item,
+                              style: TextStyle(
+                                color: colors.onSurface,
+                                fontSize: 13,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                icon: const Icon(Icons.tune_rounded),
+                label: const Text('Kembali ke input'),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            result.guardrailApplied
-                ? 'Hasil disesuaikan ke "Poor" berdasarkan aturan klinis'
-                : 'Tingkat keyakinan analisis • ${result.confidencePercent}%',
-            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11),
-          ),
-          const SizedBox(height: 12),
-          for (final item in result.recommendations)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('• ', style: TextStyle(color: colors.primary, fontSize: 13)),
-                  Expanded(
-                    child: Text(
-                      item,
-                      style: TextStyle(
-                        color: colors.onSurface,
-                        fontSize: 12,
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (result.outOfRange.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(AppTheme.spacingMd),
-              decoration: BoxDecoration(
-                color: AppTheme.warning.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                border: Border.all(color: AppTheme.warning.withValues(alpha: 0.4)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Input di luar rentang data latih',
-                    style: TextStyle(
-                      color: AppTheme.warning,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  for (final note in result.outOfRange)
-                    Text(
-                      '• $note',
-                      style: const TextStyle(
-                        color: AppTheme.warning,
-                        fontSize: 11,
-                        height: 1.4,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
@@ -543,7 +594,11 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
       ),
       child: Text(
         _error!,
-        style: const TextStyle(color: AppTheme.error, fontSize: 12, height: 1.4),
+        style: const TextStyle(
+          color: AppTheme.error,
+          fontSize: 12,
+          height: 1.4,
+        ),
       ),
     );
   }

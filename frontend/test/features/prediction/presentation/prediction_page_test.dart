@@ -13,7 +13,10 @@ class _FakeRepository implements PredictionRepository {
   PredictionInput? received;
 
   @override
-  Future<PredictionResult> predict(PredictionInput input, {String? token}) async {
+  Future<PredictionResult> predict(
+    PredictionInput input, {
+    String? token,
+  }) async {
     received = input;
     if (error != null) throw PredictionException(error!);
     return const PredictionResult(
@@ -22,7 +25,9 @@ class _FakeRepository implements PredictionRepository {
       probabilities: {'Average': 0.05, 'Good': 0.91, 'Poor': 0.04},
       recommendations: ['Pertahankan jadwal tidur.'],
       modelName: 'Random Forest',
-      outOfRange: ['heart_rate = 62 di luar rentang data latih 65–86; prediksi kurang dapat dipercaya.'],
+      outOfRange: [
+        'heart_rate = 62 di luar rentang data latih 65–86; prediksi kurang dapat dipercaya.',
+      ],
     );
   }
 }
@@ -55,29 +60,63 @@ Future<void> _tapPredict(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('hasil model tampil di kartu hasil, bukan SnackBar', (tester) async {
+  testWidgets('prediction page omits removed descriptions and preview', (
+    tester,
+  ) async {
+    await _pumpPage(tester, _FakeRepository());
+
+    expect(find.text('SleepWise'), findsOneWidget);
+    expect(find.text('Prediksi Kualitas Tidur'), findsOneWidget);
+    expect(find.text('Prediksi Kualitas'), findsNothing);
+    expect(find.textContaining('Masukkan metrik harian'), findsNothing);
+    expect(find.text('BIO-FEEDBACK PREVIEW'), findsNothing);
+    expect(find.text('Data Siap Dikomputasi'), findsNothing);
+    expect(find.textContaining('Dihitung otomatis di server'), findsNothing);
+    expect(find.text('Aktivitas Fisik'), findsNothing);
+    expect(find.text('Langkah harian'), findsOneWidget);
+  });
+
+  testWidgets('hasil prediksi tampil sebagai dialog fokus dan bisa ditutup', (
+    tester,
+  ) async {
     final repo = _FakeRepository();
     await _pumpPage(tester, repo);
     await _tapPredict(tester);
 
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.text('Hasil Prediksi Tidur'), findsOneWidget);
     expect(find.text('Good'), findsOneWidget);
     expect(find.text('91%'), findsOneWidget);
     expect(find.text('Pertahankan jadwal tidur.'), findsOneWidget);
-    expect(find.textContaining('Tingkat keyakinan analisis'), findsOneWidget);
-    expect(find.text('Input di luar rentang data latih'), findsOneWidget);
-    expect(find.textContaining('heart_rate = 62'), findsOneWidget);
+    expect(find.text('Rekomendasi untukmu'), findsOneWidget);
+    expect(find.text('Catatan input'), findsNothing);
+    expect(find.textContaining('heart_rate = 62'), findsNothing);
     expect(repo.received?.bmiCategory, 'Normal');
     expect(repo.received?.age, DateTime.now().year - 2002);
     expect(repo.received?.gender, 'Female');
+
+    await tester.tap(find.text('Kembali ke input'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.text('Good'), findsNothing);
   });
 
-  testWidgets('error backend tampil sebagai kotak merah di halaman', (tester) async {
+  testWidgets('error backend tampil sebagai kotak merah di halaman', (
+    tester,
+  ) async {
     await _pumpPage(
       tester,
-      _FakeRepository(error: 'Tidak bisa menghubungi server (http://127.0.0.1:5000/api).'),
+      _FakeRepository(
+        error: 'Tidak bisa menghubungi server (http://127.0.0.1:5000/api).',
+      ),
     );
     await _tapPredict(tester);
 
-    expect(find.textContaining('Tidak bisa menghubungi server'), findsOneWidget);
+    expect(
+      find.textContaining('Tidak bisa menghubungi server'),
+      findsOneWidget,
+    );
   });
 }

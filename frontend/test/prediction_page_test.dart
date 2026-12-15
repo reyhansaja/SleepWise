@@ -10,9 +10,9 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 Widget _app(AuthApiLike like) => ProviderScope(
-      overrides: [predictionRepositoryProvider.overrideWithValue(like.api)],
-      child: const MaterialApp(home: PredictionPage()),
-    );
+  overrides: [predictionRepositoryProvider.overrideWithValue(like.api)],
+  child: const MaterialApp(home: PredictionPage()),
+);
 
 /// Bungkus klien palsu + rekam payload terakhir.
 class AuthApiLike {
@@ -26,8 +26,11 @@ AuthApiLike _fake(int status, Map<String, dynamic> body) {
   final api = ApiPredictionRepository(
     client: MockClient((req) async {
       sent = jsonDecode(req.body) as Map<String, dynamic>;
-      return http.Response(jsonEncode(body), status,
-          headers: {'content-type': 'application/json'});
+      return http.Response(
+        jsonEncode(body),
+        status,
+        headers: {'content-type': 'application/json'},
+      );
     }),
   );
   return AuthApiLike(api, () => sent);
@@ -47,7 +50,10 @@ void main() {
       'prediction': 'Poor',
       'confidence': 0.87,
       'recommendations': [
-        {'category': 'stres', 'message': 'Turunkan tingkat stres sebelum tidur.'},
+        {
+          'category': 'stres',
+          'message': 'Turunkan tingkat stres sebelum tidur.',
+        },
         {'category': 'tidur', 'message': 'Tidur minimal 7 jam per malam.'},
       ],
     });
@@ -58,21 +64,27 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('Perlu perhatian'), findsOneWidget);
-    expect(find.textContaining('87%'), findsOneWidget);
+    expect(find.text('Poor'), findsOneWidget);
+    expect(find.text('87%'), findsOneWidget);
     expect(find.text('Turunkan tingkat stres sebelum tidur.'), findsOneWidget);
     expect(find.text('Tidur minimal 7 jam per malam.'), findsOneWidget);
 
-    // payload yang dikirim sesuai kontrak backend (7 fitur)
+    // Payload hanya berisi tujuh fitur yang dipakai backend dan model.
     final sent = fake.sent()!;
+    expect(sent.keys.toSet(), {
+      'gender',
+      'age',
+      'sleep_duration',
+      'stress_level',
+      'bmi_category',
+      'heart_rate',
+      'daily_steps',
+    });
     expect(sent['sleep_duration'], 7.5);
     expect(sent['stress_level'], 4);
     expect(sent['heart_rate'], 68);
     expect(sent['bmi_category'], 'Normal');
     expect(sent['age'], DateTime.now().year - 2002);
-    expect(sent.keys, containsAll(<String>[
-      'gender', 'age', 'daily_steps',
-    ]));
   });
 
   testWidgets('error backend tampil, tidak ada kartu hasil', (tester) async {
@@ -89,7 +101,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.textContaining("Field 'heart_rate' harus di antara 30 dan 220."), findsOneWidget);
+    expect(
+      find.textContaining("Field 'heart_rate' harus di antara 30 dan 220."),
+      findsOneWidget,
+    );
     expect(find.text('Perlu perhatian'), findsNothing);
   });
 }
