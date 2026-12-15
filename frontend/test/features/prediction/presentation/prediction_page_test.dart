@@ -86,7 +86,8 @@ void main() {
     expect(find.byType(Dialog), findsOneWidget);
     expect(find.text('Hasil Prediksi Tidur'), findsOneWidget);
     expect(find.text('Good'), findsOneWidget);
-    expect(find.text('91%'), findsOneWidget);
+    expect(find.text('91%'), findsNothing);
+    expect(find.text('keyakinan'), findsNothing);
     expect(find.text('Pertahankan jadwal tidur.'), findsOneWidget);
     expect(find.text('Rekomendasi untukmu'), findsOneWidget);
     expect(find.text('Catatan input'), findsNothing);

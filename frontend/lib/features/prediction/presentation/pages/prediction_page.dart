@@ -482,39 +482,6 @@ class _PredictionPageState extends ConsumerState<PredictionPage>
                         ],
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Container(
-                      width: 76,
-                      height: 76,
-                      decoration: BoxDecoration(
-                        color: colors.surface,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: statusColor.withValues(alpha: 0.5),
-                          width: 2,
-                        ),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            '${result.confidencePercent}%',
-                            style: TextStyle(
-                              color: statusColor,
-                              fontSize: 19,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          Text(
-                            'keyakinan',
-                            style: TextStyle(
-                              color: colors.onSurfaceVariant,
-                              fontSize: 9,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                   ],
                 ),
               ),
