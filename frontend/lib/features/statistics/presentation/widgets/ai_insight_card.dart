@@ -3,10 +3,9 @@ import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/features/statistics/domain/entities/sleep_stats.dart';
 
 class AiInsightCard extends StatelessWidget {
-  final VoidCallback? onApplyHabit;
   final SleepStats stats;
 
-  const AiInsightCard({super.key, this.onApplyHabit, required this.stats});
+  const AiInsightCard({super.key, required this.stats});
 
   @override
   Widget build(BuildContext context) {
@@ -107,68 +106,21 @@ class AiInsightCard extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // Bottom Action Row
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.check_circle_outline_rounded,
-                    color: AppTheme.accent,
-                    size: 16,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Rekomendasi\nTerverifikasi',
-                    style: TextStyle(
-                      color: colors.secondary,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      height: 1.15,
-                    ),
-                  ),
-                ],
+              Icon(
+                Icons.check_circle_outline_rounded,
+                color: AppTheme.accent,
+                size: 16,
               ),
-              InkWell(
-                onTap: onApplyHabit ?? () {},
-                borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.primary,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-                    boxShadow: [
-                      BoxShadow(
-                        color: colors.primary.withValues(alpha: 0.4),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Terapkan Habit',
-                        style: TextStyle(
-                          color: colors.onPrimary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        Icons.arrow_forward_rounded,
-                        color: colors.onPrimary,
-                        size: 14,
-                      ),
-                    ],
-                  ),
+              const SizedBox(width: 6),
+              Text(
+                'Rekomendasi Terverifikasi',
+                style: TextStyle(
+                  color: colors.secondary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],

@@ -13,8 +13,8 @@ class NotificationPage extends ConsumerStatefulWidget {
 }
 
 class _NotificationPageState extends ConsumerState<NotificationPage> {
-  int _selectedFilterIndex = 0; // 0: Semua, 1: Belum Dibaca, 2: Pengingat & Streak
-  bool _isPickingTime = false;
+  int _selectedFilterIndex =
+      0; // 0: Semua, 1: Belum Dibaca, 2: Pengingat & Streak
 
   @override
   Widget build(BuildContext context) {
@@ -103,9 +103,16 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                 value: 'clear_all',
                 child: Row(
                   children: [
-                    Icon(Icons.delete_sweep_rounded, size: 18, color: AppTheme.error),
+                    Icon(
+                      Icons.delete_sweep_rounded,
+                      size: 18,
+                      color: AppTheme.error,
+                    ),
                     SizedBox(width: 10),
-                    Text('Hapus semua', style: TextStyle(color: AppTheme.error)),
+                    Text(
+                      'Hapus semua',
+                      style: TextStyle(color: AppTheme.error),
+                    ),
                   ],
                 ),
               ),
@@ -124,7 +131,8 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                 : ListView.separated(
                     padding: const EdgeInsets.all(16),
                     itemCount: filteredList.length,
-                    separatorBuilder: (context, _) => const SizedBox(height: 12),
+                    separatorBuilder: (context, _) =>
+                        const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final item = filteredList[index];
                       return _buildNotificationCard(context, item, isDarkMode);
@@ -255,10 +263,10 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                 chip(
                   icon: Icons.smartphone_rounded,
                   color: AppTheme.accentOrange,
-                  label: 'Digital Sunset',
+                  label: 'Pengingat Kurangi Layar',
                   scheduleText: 'Harian ${settings.digitalSunsetTimeFormatted}',
                   enabled: settings.digitalSunsetEnabled,
-                  onTap: () => _pickDigitalSunsetTime(context, settings),
+                  onTap: () => _pickDigitalSunsetLead(context, settings),
                 ),
               ],
             ),
@@ -268,56 +276,61 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
     );
   }
 
-  Future<TimeOfDay?> _showSafeTimePicker({
-    required BuildContext context,
-    required TimeOfDay initialTime,
-    required String helpText,
-  }) async {
-    if (_isPickingTime) return null;
-    _isPickingTime = true;
-    try {
-      return await showTimePicker(
-        context: context,
-        initialTime: initialTime,
-        helpText: helpText,
-        initialEntryMode: TimePickerEntryMode.dialOnly,
-        builder: (pickerContext, child) {
-          return MediaQuery.removeViewInsets(
-            removeBottom: true,
-            context: pickerContext,
-            child: child!,
-          );
-        },
-      );
-    } finally {
-      _isPickingTime = false;
-    }
-  }
-
-  Future<void> _pickDigitalSunsetTime(
+  Future<void> _pickDigitalSunsetLead(
     BuildContext context,
     NotificationSettings settings,
   ) async {
-    final picked = await _showSafeTimePicker(
+    final picked = await showDialog<int>(
       context: context,
-      initialTime: TimeOfDay(
-        hour: settings.digitalSunsetHour,
-        minute: settings.digitalSunsetMinute,
+      builder: (dialogContext) => MediaQuery.removeViewInsets(
+        removeBottom: true,
+        context: dialogContext,
+        child: AlertDialog(
+          title: const Text('Pengingat Kurangi Layar'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final minutes
+                  in NotificationSettings.allowedDigitalSunsetLeadMinutes)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('$minutes menit sebelum tidur'),
+                  subtitle: Text(
+                    'Setiap hari pukul ${_timeBeforeBed(minutes, settings)}',
+                  ),
+                  trailing: settings.digitalSunsetLeadMinutes == minutes
+                      ? const Icon(Icons.check_circle, color: AppTheme.primary)
+                      : null,
+                  onTap: () => Navigator.pop(dialogContext, minutes),
+                ),
+            ],
+          ),
+        ),
       ),
-      helpText: 'Atur Jam Pengingat Digital Sunset',
     );
     if (picked == null || !context.mounted) return;
     await ref
         .read(notificationSettingsProvider.notifier)
-        .updateDigitalSunsetTime(picked.hour, picked.minute);
+        .updateDigitalSunsetLeadMinutes(picked);
     if (!context.mounted) return;
-    final hh = picked.hour.toString().padLeft(2, '0');
-    final mm = picked.minute.toString().padLeft(2, '0');
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Digital Sunset dijadwalkan setiap hari pukul $hh:$mm'),
+        content: Text(
+          'Pengingat disetel $picked menit sebelum tidur (${_timeBeforeBed(picked, settings)}).',
+        ),
       ),
     );
+  }
+
+  String _timeBeforeBed(int minutes, NotificationSettings settings) {
+    final minuteOfDay =
+        (settings.idealBedtimeHour * 60 +
+            settings.idealBedtimeMinute -
+            minutes) %
+        (24 * 60);
+    final hour = (minuteOfDay ~/ 60).toString().padLeft(2, '0');
+    final minute = (minuteOfDay % 60).toString().padLeft(2, '0');
+    return '$hour:$minute';
   }
 
   Widget _buildFilterBar(BuildContext context) {
@@ -414,7 +427,9 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: isDarkMode
-                ? (item.isRead ? const Color(0xFF161B22) : const Color(0xFF1E2633))
+                ? (item.isRead
+                      ? const Color(0xFF161B22)
+                      : const Color(0xFF1E2633))
                 : (item.isRead ? Colors.white : const Color(0xFFF0F4FF)),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
@@ -493,7 +508,9 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                       item.title,
                       style: TextStyle(
                         color: colors.onSurface,
-                        fontWeight: item.isRead ? FontWeight.w600 : FontWeight.w700,
+                        fontWeight: item.isRead
+                            ? FontWeight.w600
+                            : FontWeight.w700,
                         fontSize: 14,
                       ),
                     ),
@@ -509,9 +526,14 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                     if (item.triggerReason != null) ...[
                       const SizedBox(height: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
-                          color: colors.surfaceContainerHighest.withValues(alpha: 0.5),
+                          color: colors.surfaceContainerHighest.withValues(
+                            alpha: 0.5,
+                          ),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Row(
@@ -699,8 +721,9 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               decoration: BoxDecoration(
                 color: colors.surface,
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(24)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
               ),
               child: SingleChildScrollView(
                 child: Column(
@@ -720,13 +743,18 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                     const SizedBox(height: 18),
                     const Text(
                       'Pengaturan Jadwal Notifikasi',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'Notifikasi berjalan otomatis di perangkat meskipun aplikasi ditutup.',
-                      style:
-                          TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
+                      style: TextStyle(
+                        color: colors.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     Container(
@@ -775,27 +803,31 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text(
-                        'Batas Layar Pra-Tidur (Digital Sunset)',
-                        style:
-                            TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                        'Pengingat Kurangi Layar',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       subtitle: Row(
                         children: [
                           Text(
-                            'Setiap hari pukul ${settings.digitalSunsetTimeFormatted}',
+                            'Pengingat ${settings.digitalSunsetLeadMinutes} menit sebelum tidur (${settings.digitalSunsetTimeFormatted})',
                             style: const TextStyle(fontSize: 11.5),
                           ),
                           const SizedBox(width: 8),
                           TextButton(
                             onPressed: () =>
-                                _pickDigitalSunsetTime(context, settings),
+                                _pickDigitalSunsetLead(context, settings),
                             style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
                               minimumSize: const Size(0, 26),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
                             child: const Text(
-                              'Ubah Jam',
+                              'Ubah',
                               style: TextStyle(fontSize: 11),
                             ),
                           ),
@@ -850,12 +882,9 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Notifikasi streak tidur dan batas layar (Digital Sunset) akan muncul otomatis di sini.',
+              'Notifikasi streak tidur dan pengingat kurangi layar muncul di sini.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: colors.onSurfaceVariant,
-                fontSize: 12,
-              ),
+              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
             ),
           ],
         ),

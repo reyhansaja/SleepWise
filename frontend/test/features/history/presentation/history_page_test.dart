@@ -28,6 +28,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Unduh CSV'), findsOneWidget);
+    expect(find.text('Ekspor'), findsNothing);
     expect(find.text('Random Forest'), findsNothing);
 
     final detailButton = find.text('Lihat Detail ›');

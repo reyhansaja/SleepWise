@@ -75,7 +75,7 @@ class NotificationSchedulerService {
   int _nextOneShotId = _oneShotBaseId;
 
   NotificationSchedulerService({FlutterLocalNotificationsPlugin? plugin})
-      : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   Stream<AppNotification> get foregroundAlerts =>
       _foregroundAlertController.stream;
@@ -166,8 +166,10 @@ class NotificationSchedulerService {
 
   Future<void> _createAndroidNotificationChannels() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
-    final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
+    final androidPlugin = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     if (androidPlugin == null) return;
 
     for (final details in const [
@@ -192,15 +194,19 @@ class NotificationSchedulerService {
     if (!_pluginAvailable) return false;
     try {
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-        final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
+        final androidPlugin = _plugin
+            .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin
+            >();
         final granted = await androidPlugin?.requestNotificationsPermission();
         await androidPlugin?.requestExactAlarmsPermission();
         return granted ?? true;
       }
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
-        final iosPlugin = _plugin.resolvePlatformSpecificImplementation<
-            IOSFlutterLocalNotificationsPlugin>();
+        final iosPlugin = _plugin
+            .resolvePlatformSpecificImplementation<
+              IOSFlutterLocalNotificationsPlugin
+            >();
         final granted = await iosPlugin?.requestPermissions(
           alert: true,
           badge: true,
@@ -240,6 +246,7 @@ class NotificationSchedulerService {
   AppNotification buildNotification(
     NotificationType type, {
     int streakDays = 0,
+    int digitalSunsetLeadMinutes = 30,
     String? customTriggerReason,
   }) {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
@@ -247,13 +254,14 @@ class NotificationSchedulerService {
       case NotificationType.digitalSunset:
         return AppNotification(
           id: 'sunset_$nowMs',
-          title: 'Batas Waktu Penggunaan Layar (Digital Sunset)',
+          title: 'Pengingat Kurangi Layar',
           message:
-              'Waktu paparan layar malam tersisa 15 menit. Yuk simpan ponselmu agar produksi melatonin tidak terganggu.',
+              'Waktu tidur idealmu sekitar $digitalSunsetLeadMinutes menit lagi. Mulai kurangi penggunaan layar dan bersiap untuk beristirahat.',
           type: NotificationType.digitalSunset,
-          categoryLabel: 'Digital Sunset',
+          categoryLabel: 'Layar Pra-Tidur',
           triggerReason:
-              customTriggerReason ?? 'Target Layar Pra-Tidur (Maks 30 Menit)',
+              customTriggerReason ??
+              'Pengingat $digitalSunsetLeadMinutes menit sebelum tidur',
           createdAt: DateTime.now(),
           isRead: false,
         );
@@ -266,7 +274,8 @@ class NotificationSchedulerService {
                 'Keren! Kamu sudah konsisten mencatat evaluasi tidur selama $streakDays hari berturut-turut. Pertahankan streak-mu malam ini!',
             type: NotificationType.bedtimeStreak,
             categoryLabel: 'Gamifikasi & Kebiasaan',
-            triggerReason: customTriggerReason ??
+            triggerReason:
+                customTriggerReason ??
                 'Terdeteksi otomatis dari riwayat ($streakDays hari berturut-turut)',
             createdAt: DateTime.now(),
             isRead: false,
@@ -279,7 +288,8 @@ class NotificationSchedulerService {
               'Streak tidurmu saat ini masih 0 hari. Yuk isi evaluasi tidurmu malam ini untuk mulai membangun streak!',
           type: NotificationType.bedtimeStreak,
           categoryLabel: 'Gamifikasi & Kebiasaan',
-          triggerReason: customTriggerReason ??
+          triggerReason:
+              customTriggerReason ??
               'Terdeteksi otomatis dari riwayat (0 hari aktif)',
           createdAt: DateTime.now(),
           isRead: false,
@@ -347,6 +357,7 @@ class NotificationSchedulerService {
       );
       final sample = buildNotification(
         NotificationType.digitalSunset,
+        digitalSunsetLeadMinutes: settings.digitalSunsetLeadMinutes,
         customTriggerReason:
             'Terjadwal harian pukul ${settings.digitalSunsetTimeFormatted}',
       );
@@ -369,6 +380,7 @@ class NotificationSchedulerService {
           ),
           notificationBuilder: () => buildNotification(
             NotificationType.digitalSunset,
+            digitalSunsetLeadMinutes: settings.digitalSunsetLeadMinutes,
             customTriggerReason:
                 'Terjadwal harian pukul ${settings.digitalSunsetTimeFormatted}',
           ),
@@ -435,10 +447,7 @@ class NotificationSchedulerService {
 
     final id = _nextOneShotId++;
     if (delay <= Duration.zero) {
-      await showImmediateOsNotification(
-        id: id,
-        notification: notif,
-      );
+      await showImmediateOsNotification(id: id, notification: notif);
     } else {
       await _scheduleOsNotification(
         id: id,
@@ -562,7 +571,9 @@ class NotificationSchedulerService {
     if (_disposed) return;
     final now = tz.TZDateTime.now(tz.local);
     final delay = scheduledDate.difference(now);
-    final effectiveDelay = delay.isNegative ? const Duration(seconds: 1) : delay;
+    final effectiveDelay = delay.isNegative
+        ? const Duration(seconds: 1)
+        : delay;
 
     _activeTimers[key]?.cancel();
     _activeTimers[key] = Timer(effectiveDelay, () async {

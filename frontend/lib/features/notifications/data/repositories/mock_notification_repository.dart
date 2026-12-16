@@ -6,12 +6,12 @@ class MockNotificationRepository implements NotificationRepository {
   List<AppNotification> _notifications = [
     AppNotification(
       id: 'notif_1',
-      title: 'Batas Waktu Penggunaan Layar (Digital Sunset)',
+      title: 'Pengingat Kurangi Layar',
       message:
-          'Waktu paparan layar malam tersisa 15 menit. Yuk simpan ponselmu agar produksi melatonin tidak terganggu.',
+          'Waktu tidur idealmu sekitar 30 menit lagi. Mulai kurangi penggunaan layar dan bersiap untuk beristirahat.',
       type: NotificationType.digitalSunset,
-      categoryLabel: 'Digital Sunset',
-      triggerReason: 'Target Layar Pra-Tidur (Maks 30 Menit)',
+      categoryLabel: 'Layar Pra-Tidur',
+      triggerReason: 'Pengingat 30 menit sebelum tidur',
       createdAt: DateTime.now().subtract(const Duration(minutes: 15)),
       isRead: false,
     ),
@@ -47,7 +47,9 @@ class MockNotificationRepository implements NotificationRepository {
 
   @override
   Future<void> markAllAsRead() async {
-    _notifications = _notifications.map((n) => n.copyWith(isRead: true)).toList();
+    _notifications = _notifications
+        .map((n) => n.copyWith(isRead: true))
+        .toList();
   }
 
   @override

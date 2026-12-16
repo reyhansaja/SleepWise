@@ -126,6 +126,38 @@ class AuthApi {
     );
   }
 
+  Future<void> changePassword(
+    String token, {
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final http.Response res;
+    try {
+      res = await _client
+          .post(
+            Uri.parse('$apiBase/auth/change-password'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({
+              'current_password': currentPassword,
+              'new_password': newPassword,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+    } catch (e) {
+      throw AuthException('Tidak bisa menghubungi server ($apiBase).\n$e');
+    }
+    final data = _decodeResponse(res);
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      final details = (data['details'] as List?)?.join(', ');
+      throw AuthException(
+        details ?? (data['error'] as String?) ?? 'Gagal mengubah kata sandi.',
+      );
+    }
+  }
+
   Future<Map<String, dynamic>> updateProfile(
     String token, {
     required String fullName,

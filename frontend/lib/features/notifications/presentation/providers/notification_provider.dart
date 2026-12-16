@@ -13,8 +13,9 @@ final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
   return LocalNotificationRepository();
 });
 
-final notificationSchedulerProvider =
-    Provider<NotificationSchedulerService>((ref) {
+final notificationSchedulerProvider = Provider<NotificationSchedulerService>((
+  ref,
+) {
   final service = NotificationSchedulerService();
   ref.onDispose(service.dispose);
   return service;
@@ -83,10 +84,7 @@ class NotificationListNotifier extends Notifier<List<AppNotification>> {
 
   Future<void> _triggerImmediate(NotificationType type) async {
     final streakDays = ref.read(currentStreakProvider);
-    final notif = _scheduler.buildNotification(
-      type,
-      streakDays: streakDays,
-    );
+    final notif = _scheduler.buildNotification(type, streakDays: streakDays);
     await addNotification(notif);
     if (!_alive) return;
 
@@ -122,8 +120,8 @@ class NotificationListNotifier extends Notifier<List<AppNotification>> {
 
 final notificationsProvider =
     NotifierProvider<NotificationListNotifier, List<AppNotification>>(
-  NotificationListNotifier.new,
-);
+      NotificationListNotifier.new,
+    );
 
 final unreadNotificationsCountProvider = Provider<int>((ref) {
   final notifs = ref.watch(notificationsProvider);
@@ -169,10 +167,7 @@ class NotificationSettingsNotifier extends Notifier<NotificationSettings> {
 
     final streakDays = ref.read(currentStreakProvider);
     _lastKnownStreak = streakDays;
-    await _syncSchedules(
-      settings,
-      streakDays: streakDays,
-    );
+    await _syncSchedules(settings, streakDays: streakDays);
   }
 
   Future<void> _onStreakDataUpdated(int newStreak) async {
@@ -180,10 +175,7 @@ class NotificationSettingsNotifier extends Notifier<NotificationSettings> {
     final previousStreak = _lastKnownStreak;
     _lastKnownStreak = newStreak;
 
-    await _syncSchedules(
-      state,
-      streakDays: newStreak,
-    );
+    await _syncSchedules(state, streakDays: newStreak);
 
     // Jika streak bertambah dibanding sesi sebelumnya (misal baru selesai prediksi
     // hari ini), kirim notifikasi pencapaian streak secara otomatis.
@@ -225,19 +217,32 @@ class NotificationSettingsNotifier extends Notifier<NotificationSettings> {
     await _saveAndSync(state.copyWith(digitalSunsetEnabled: value));
   }
 
-  Future<void> updateDigitalSunsetTime(int hour, int minute) async {
+  Future<void> updateDigitalSunsetLeadMinutes(int minutes) async {
+    if (!NotificationSettings.allowedDigitalSunsetLeadMinutes.contains(
+      minutes,
+    )) {
+      throw ArgumentError.value(minutes, 'minutes');
+    }
     await _scheduler.requestPermissions();
     await _saveAndSync(
       state.copyWith(
         digitalSunsetEnabled: true,
-        digitalSunsetHour: hour,
-        digitalSunsetMinute: minute,
+        digitalSunsetLeadMinutes: minutes,
       ),
+    );
+  }
+
+  Future<void> updateIdealBedtime(int hour, int minute) async {
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+      throw ArgumentError('Invalid bedtime: $hour:$minute');
+    }
+    await _saveAndSync(
+      state.copyWith(idealBedtimeHour: hour, idealBedtimeMinute: minute),
     );
   }
 }
 
 final notificationSettingsProvider =
     NotifierProvider<NotificationSettingsNotifier, NotificationSettings>(
-  NotificationSettingsNotifier.new,
-);
+      NotificationSettingsNotifier.new,
+    );

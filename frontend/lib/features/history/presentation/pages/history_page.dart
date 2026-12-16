@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -56,7 +60,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                   padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
                   sliver: SliverList(
                     delegate: SliverChildListDelegate([
-                      _buildHeader(),
+                      _buildHeader(records),
                       const SizedBox(height: 16),
                       _buildSummary(records),
                       const SizedBox(height: 16),
@@ -115,7 +119,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(List<SleepRecord> records) {
     final colors = Theme.of(context).colorScheme;
     final isDarkMode = colors.brightness == Brightness.dark;
 
@@ -163,15 +167,9 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
             ),
             const SizedBox(width: 4),
             OutlinedButton.icon(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Ekspor riwayat segera tersedia.'),
-                  ),
-                );
-              },
+              onPressed: () => _exportCsv(records),
               icon: const Icon(Icons.ios_share_rounded, size: 13),
-              label: const Text('Ekspor'),
+              label: const Text('Unduh CSV'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: colors.primary,
                 side: BorderSide(color: colors.primary.withValues(alpha: 0.35)),
@@ -199,13 +197,62 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
         const SizedBox(height: 3),
         Text(
           'Arsip evaluasi & analisis kualitas tidurmu',
-          style: TextStyle(
-            color: colors.onSurfaceVariant,
-            fontSize: 12,
-          ),
+          style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
         ),
       ],
     );
+  }
+
+  Future<void> _exportCsv(List<SleepRecord> records) async {
+    String cell(String value) {
+      final safe = RegExp(r'^[\s]*[=+@-]').hasMatch(value) ? "'$value" : value;
+      return '"${safe.replaceAll('"', '""')}"';
+    }
+
+    final rows = <List<String>>[
+      [
+        'Tanggal',
+        'Kualitas',
+        'Durasi tidur (jam)',
+        'Skor (%)',
+        'Tingkat stres',
+        'Detak jantung (bpm)',
+        'Model',
+      ],
+      ...records.map(
+        (record) => [
+          record.date,
+          record.quality,
+          record.duration.toStringAsFixed(1),
+          record.score.toString(),
+          record.stressLevel.toString(),
+          record.heartRate.toString(),
+          record.modelName,
+        ],
+      ),
+    ];
+    final csv =
+        '\uFEFF${rows.map((row) => row.map(cell).join(',')).join('\r\n')}';
+    try {
+      final savedPath = await FileSaver.instance.saveAs(
+        name: 'sleepwise_riwayat_${DateTime.now().millisecondsSinceEpoch}',
+        bytes: Uint8List.fromList(utf8.encode(csv)),
+        fileExtension: 'csv',
+        mimeType: MimeType.csv,
+        dialogTitle: 'Simpan ekspor riwayat',
+      );
+      if (savedPath != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Riwayat CSV berhasil disimpan.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gagal menyimpan CSV: $error')));
+      }
+    }
   }
 
   Widget _buildSummary(List<SleepRecord> records) {
