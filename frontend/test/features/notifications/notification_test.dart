@@ -51,20 +51,38 @@ void main() {
       expect(fromJson.isRead, false);
     });
 
-    test('NotificationSettings serialization and formatted schedule strings', () {
-      const settings = NotificationSettings(
-        digitalSunsetHour: 22,
-        digitalSunsetMinute: 45,
-        bedtimeStreakHour: 22,
-        bedtimeStreakMinute: 30,
-      );
+    test(
+      'NotificationSettings serialization and formatted schedule strings',
+      () {
+        const settings = NotificationSettings(
+          digitalSunsetLeadMinutes: 15,
+          idealBedtimeHour: 22,
+          idealBedtimeMinute: 30,
+          bedtimeStreakHour: 22,
+          bedtimeStreakMinute: 30,
+        );
 
+        expect(settings.idealBedtimeFormatted, '22:30');
+        expect(settings.digitalSunsetTimeFormatted, '22:15');
+        expect(settings.digitalSunsetLeadMinutes, 15);
+        expect(settings.bedtimeStreakTimeFormatted, '22:30');
+
+        final decoded = NotificationSettings.fromJson(settings.toJson());
+        expect(decoded.idealBedtimeFormatted, '22:30');
+        expect(decoded.digitalSunsetTimeFormatted, '22:15');
+        expect(decoded.digitalSunsetLeadMinutes, 15);
+        expect(decoded.bedtimeStreakTimeFormatted, '22:30');
+      },
+    );
+
+    test('legacy fixed reminder time migrates to lead-time setting', () {
+      final settings = NotificationSettings.fromJson({
+        'digital_sunset_enabled': true,
+        'digital_sunset_hour': 22,
+        'digital_sunset_minute': 45,
+      });
+      expect(settings.digitalSunsetLeadMinutes, 15);
       expect(settings.digitalSunsetTimeFormatted, '22:45');
-      expect(settings.bedtimeStreakTimeFormatted, '22:30');
-
-      final decoded = NotificationSettings.fromJson(settings.toJson());
-      expect(decoded.digitalSunsetTimeFormatted, '22:45');
-      expect(decoded.bedtimeStreakTimeFormatted, '22:30');
     });
 
     test('NotificationSchedulerService computes next daily occurrences', () {
@@ -84,120 +102,141 @@ void main() {
       expect(nextDay.hour, 20);
     });
 
-    test('NotificationSchedulerService scheduleOneShotTest fires callback and foreground stream', () async {
-      final scheduler = NotificationSchedulerService();
-      addTearDown(scheduler.dispose);
+    test(
+      'NotificationSchedulerService scheduleOneShotTest fires callback and foreground stream',
+      () async {
+        final scheduler = NotificationSchedulerService();
+        addTearDown(scheduler.dispose);
 
-      AppNotification? callbackNotif;
-      AppNotification? streamNotif;
-      final sub = scheduler.foregroundAlerts.listen((n) => streamNotif = n);
-      addTearDown(sub.cancel);
+        AppNotification? callbackNotif;
+        AppNotification? streamNotif;
+        final sub = scheduler.foregroundAlerts.listen((n) => streamNotif = n);
+        addTearDown(sub.cancel);
 
-      await scheduler.scheduleOneShotTest(
-        type: NotificationType.digitalSunset,
-        delay: const Duration(milliseconds: 50),
-        onFired: (n) => callbackNotif = n,
-      );
+        await scheduler.scheduleOneShotTest(
+          type: NotificationType.digitalSunset,
+          delay: const Duration(milliseconds: 50),
+          onFired: (n) => callbackNotif = n,
+        );
 
-      await Future<void>.delayed(const Duration(milliseconds: 120));
-      expect(callbackNotif, isNotNull);
-      expect(callbackNotif!.type, NotificationType.digitalSunset);
-      expect(streamNotif, isNotNull);
-      expect(streamNotif!.title, contains('Digital Sunset'));
-    });
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        expect(callbackNotif, isNotNull);
+        expect(callbackNotif!.type, NotificationType.digitalSunset);
+        expect(streamNotif, isNotNull);
+        expect(streamNotif!.title, 'Pengingat Kurangi Layar');
+      },
+    );
 
-    test('NotificationListNotifier & NotificationSettingsNotifier persist and schedule', () async {
-      final container = ProviderContainer(
-        overrides: [
-          historyRepositoryProvider.overrideWithValue(_EmptyHistoryRepository()),
-        ],
-      );
-      addTearDown(container.dispose);
+    test(
+      'NotificationListNotifier & NotificationSettingsNotifier persist and schedule',
+      () async {
+        final container = ProviderContainer(
+          overrides: [
+            historyRepositoryProvider.overrideWithValue(
+              _EmptyHistoryRepository(),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
 
-      container.read(notificationsProvider);
-      container.read(notificationSettingsProvider);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+        container.read(notificationsProvider);
+        container.read(notificationSettingsProvider);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
 
-      await container
-          .read(notificationSettingsProvider.notifier)
-          .updateDigitalSunsetTime(21, 15);
-      final updatedSettings = container.read(notificationSettingsProvider);
-      expect(updatedSettings.digitalSunsetTimeFormatted, '21:15');
+        await container
+            .read(notificationSettingsProvider.notifier)
+            .updateDigitalSunsetLeadMinutes(60);
+        final updatedSettings = container.read(notificationSettingsProvider);
+        expect(updatedSettings.digitalSunsetTimeFormatted, '22:00');
+        expect(updatedSettings.digitalSunsetLeadMinutes, 60);
+        await container
+            .read(notificationSettingsProvider.notifier)
+            .updateIdealBedtime(22, 30);
+        final bedtimeUpdated = container.read(notificationSettingsProvider);
+        expect(bedtimeUpdated.idealBedtimeFormatted, '22:30');
+        expect(bedtimeUpdated.digitalSunsetTimeFormatted, '21:30');
 
-      await container
-          .read(notificationsProvider.notifier)
-          .scheduleTestNotification(
-            NotificationType.bedtimeStreak,
-            delay: const Duration(milliseconds: 40),
-          );
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+        await container
+            .read(notificationsProvider.notifier)
+            .scheduleTestNotification(
+              NotificationType.bedtimeStreak,
+              delay: const Duration(milliseconds: 40),
+            );
+        await Future<void>.delayed(const Duration(milliseconds: 100));
 
-      final list = container.read(notificationsProvider);
-      expect(list, isNotEmpty);
-      expect(list.first.type, NotificationType.bedtimeStreak);
-      expect(list.first.triggerReason, contains('Jadwal uji coba'));
-    });
+        final list = container.read(notificationsProvider);
+        expect(list, isNotEmpty);
+        expect(list.first.type, NotificationType.bedtimeStreak);
+        expect(list.first.triggerReason, contains('Jadwal uji coba'));
+      },
+    );
   });
 
   group('Notification Widget Tests', () {
-    testWidgets('NotificationPage renders schedule strip without circadian notification', (tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            historyRepositoryProvider.overrideWithValue(_EmptyHistoryRepository()),
-          ],
-          child: const MaterialApp(
-            home: NotificationPage(),
+    testWidgets(
+      'NotificationPage renders schedule strip without circadian notification',
+      (tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              historyRepositoryProvider.overrideWithValue(
+                _EmptyHistoryRepository(),
+              ),
+            ],
+            child: const MaterialApp(home: NotificationPage()),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Notifikasi'), findsWidgets);
-      expect(find.text('Streak Tidur (Otomatis)'), findsOneWidget);
-      expect(find.text('Harian 22:45'), findsOneWidget);
-      expect(find.text('Pengingat & Streak'), findsOneWidget);
-      expect(find.text('Sirkadian'), findsNothing);
-      expect(find.text('Pencapaian Target Sirkadian'), findsNothing);
-      expect(find.byTooltip('Uji & Jadwalkan Notifikasi'), findsNothing);
-      expect(find.text('Simulasikan Pemicu'), findsNothing);
-    });
-
-    testWidgets('Dashboard displays active notification banner, bell icon, and foreground alert', (tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            historyRepositoryProvider.overrideWithValue(_EmptyHistoryRepository()),
-          ],
-          child: const SleepWiseApp(initialRoute: '/main'),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
-
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(MaterialApp)),
-      );
-
-      await container
-          .read(notificationsProvider.notifier)
-          .scheduleTestNotification(
-            NotificationType.digitalSunset,
-            delay: const Duration(milliseconds: 30),
-          );
-      await tester.pump(const Duration(milliseconds: 80));
-      await tester.pump();
-
-      expect(find.text('DIGITAL SUNSET'), findsOneWidget);
-      expect(
-        find.text('Batas Waktu Penggunaan Layar (Digital Sunset)'),
-        findsOneWidget,
-      );
-    });
+        expect(find.text('Notifikasi'), findsWidgets);
+        expect(find.text('Streak Tidur (Otomatis)'), findsOneWidget);
+        expect(find.text('Harian 22:30'), findsOneWidget);
+        expect(find.text('Pengingat Kurangi Layar'), findsOneWidget);
+        expect(find.text('Pengingat & Streak'), findsOneWidget);
+        expect(find.text('Sirkadian'), findsNothing);
+        expect(find.text('Pencapaian Target Sirkadian'), findsNothing);
+        expect(find.byTooltip('Uji & Jadwalkan Notifikasi'), findsNothing);
+        expect(find.text('Simulasikan Pemicu'), findsNothing);
+      },
+    );
 
     testWidgets(
-      'Double-tapping schedule chip and hour inside TimePicker does not crash',
+      'Dashboard displays active notification banner, bell icon, and foreground alert',
+      (tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              historyRepositoryProvider.overrideWithValue(
+                _EmptyHistoryRepository(),
+              ),
+            ],
+            child: const SleepWiseApp(initialRoute: '/main'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(MaterialApp)),
+        );
+
+        await container
+            .read(notificationsProvider.notifier)
+            .scheduleTestNotification(
+              NotificationType.digitalSunset,
+              delay: const Duration(milliseconds: 30),
+            );
+        await tester.pump(const Duration(milliseconds: 80));
+        await tester.pump();
+
+        expect(find.text('LAYAR PRA-TIDUR'), findsOneWidget);
+        expect(find.text('Pengingat Kurangi Layar'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Reminder chip opens lead-time choices and updates the daily schedule',
       (tester) async {
         tester.view.physicalSize = const Size(1080, 2340);
         tester.view.devicePixelRatio = 3.0;
@@ -211,36 +250,29 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              historyRepositoryProvider.overrideWithValue(_EmptyHistoryRepository()),
+              historyRepositoryProvider.overrideWithValue(
+                _EmptyHistoryRepository(),
+              ),
             ],
-            child: const MaterialApp(
-              home: NotificationPage(),
-            ),
+            child: const MaterialApp(home: NotificationPage()),
           ),
         );
         await tester.pumpAndSettle();
 
-        final chip = find.text('Harian 22:45');
+        final chip = find.text('Harian 22:30');
         await tester.ensureVisible(chip);
         await tester.pumpAndSettle();
         await tester.tap(chip);
-        await tester.tap(chip, warnIfMissed: false);
         await tester.pumpAndSettle();
 
-        expect(find.byType(TimePickerDialog), findsOneWidget);
-
-        final hourText = find.descendant(
-          of: find.byType(TimePickerDialog),
-          matching: find.text('10'),
-        );
-        expect(hourText, findsOneWidget);
-        await tester.tap(hourText);
-        await tester.pump(const Duration(milliseconds: 50));
-        await tester.tap(hourText);
+        expect(find.text('15 menit sebelum tidur'), findsOneWidget);
+        expect(find.text('30 menit sebelum tidur'), findsOneWidget);
+        expect(find.text('60 menit sebelum tidur'), findsOneWidget);
+        await tester.tap(find.text('60 menit sebelum tidur'));
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.byType(TimePickerDialog), findsOneWidget);
+        expect(find.text('Harian 22:00'), findsOneWidget);
       },
     );
   });
