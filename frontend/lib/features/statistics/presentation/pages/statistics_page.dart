@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:file_saver/file_saver.dart';
 import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/core/theme/theme_provider.dart';
 import 'package:frontend/core/widgets/sleepwise_logo.dart';
@@ -10,6 +11,8 @@ import 'package:frontend/features/statistics/presentation/widgets/metric_summary
 import 'package:frontend/features/statistics/presentation/widgets/sleep_correlation_card.dart';
 import 'package:frontend/features/statistics/presentation/widgets/sleep_distribution_card.dart';
 import 'package:frontend/features/statistics/presentation/widgets/weekly_trend_chart_card.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
 
 class StatisticsPage extends ConsumerStatefulWidget {
   const StatisticsPage({super.key});
@@ -85,25 +88,102 @@ class _StatisticsPageState extends ConsumerState<StatisticsPage> {
         const SizedBox(height: 16),
 
         // Insight & Kesimpulan AI Card
-        AiInsightCard(
-          stats: stats,
-          onApplyHabit: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Habit digital bedtime diaktifkan!'),
-                backgroundColor: AppTheme.primary,
-                duration: Duration(seconds: 2),
-              ),
-            );
-          },
-        ),
+        AiInsightCard(stats: stats),
         const SizedBox(height: 20),
 
-        // Action Buttons (Download PDF & Share)
-        _buildBottomActionButtons(),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: () => _downloadPdf(stats),
+            icon: const Icon(Icons.file_download_outlined),
+            label: const Text('Unduh Laporan PDF'),
+          ),
+        ),
         const SizedBox(height: 32),
       ],
     );
+  }
+
+  Future<void> _downloadPdf(SleepStats stats) async {
+    try {
+      final pdf = pw.Document();
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          build: (_) => [
+            pw.Text(
+              'Laporan Statistik Tidur SleepWise',
+              style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.SizedBox(height: 6),
+            pw.Text(
+              'Periode: ${statisticsFilterOptions[_selectedFilterIndex]}',
+            ),
+            pw.Text('Dibuat: ${DateTime.now().toLocal()}'),
+            pw.SizedBox(height: 18),
+            pw.Text(
+              'Ringkasan',
+              style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.Bullet(text: 'Jumlah prediksi: ${stats.total}'),
+            pw.Bullet(
+              text:
+                  'Rata-rata durasi tidur: ${stats.avgDuration.toStringAsFixed(1)} jam',
+            ),
+            pw.Bullet(
+              text:
+                  'Rata-rata detak jantung: ${stats.avgHeartRate.toStringAsFixed(0)} bpm',
+            ),
+            pw.Bullet(
+              text:
+                  'Rata-rata tingkat stres: ${stats.avgStress.toStringAsFixed(1)}',
+            ),
+            pw.Bullet(
+              text:
+                  'Kualitas baik: ${(stats.goodPercent * 100).toStringAsFixed(0)}%',
+            ),
+            pw.Bullet(
+              text:
+                  'Kualitas cukup: ${(stats.averagePercent * 100).toStringAsFixed(0)}%',
+            ),
+            pw.Bullet(
+              text:
+                  'Kualitas buruk: ${(stats.poorPercent * 100).toStringAsFixed(0)}%',
+            ),
+            pw.Bullet(text: 'Model dominan: ${stats.dominantModel}'),
+            pw.SizedBox(height: 18),
+            pw.Text(
+              'Tren Durasi Tidur Minggu Ini',
+              style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.TableHelper.fromTextArray(
+              headers: const ['Hari', 'Durasi (jam)'],
+              data: stats.weekly
+                  .map((day) => [day.dayName, day.duration.toStringAsFixed(1)])
+                  .toList(),
+            ),
+          ],
+        ),
+      );
+      final savedPath = await FileSaver.instance.saveAs(
+        name: 'sleepwise_statistik_${DateTime.now().millisecondsSinceEpoch}',
+        bytes: await pdf.save(),
+        fileExtension: 'pdf',
+        mimeType: MimeType.pdf,
+        dialogTitle: 'Simpan laporan statistik',
+      );
+      if (savedPath != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Laporan PDF berhasil disimpan.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal menyimpan laporan PDF: $error')),
+        );
+      }
+    }
   }
 
   Widget _buildError(Object error) {
@@ -173,9 +253,7 @@ class _StatisticsPageState extends ConsumerState<StatisticsPage> {
               ref.read(themeModeProvider.notifier).toggle();
             },
             icon: Icon(
-              isDarkMode
-                  ? Icons.dark_mode_rounded
-                  : Icons.light_mode_rounded,
+              isDarkMode ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
               color: isDarkMode ? const Color(0xFF60A5FA) : Colors.amber,
             ),
           ),
@@ -235,7 +313,9 @@ class _StatisticsPageState extends ConsumerState<StatisticsPage> {
                   ),
                   const SizedBox(width: 5),
                   Text(
-                    stats.total == 0 ? 'Belum ada data' : 'Dari ${stats.total} prediksi',
+                    stats.total == 0
+                        ? 'Belum ada data'
+                        : 'Dari ${stats.total} prediksi',
                     style: TextStyle(
                       color: colors.onSurfaceVariant,
                       fontSize: 11,
@@ -295,94 +375,6 @@ class _StatisticsPageState extends ConsumerState<StatisticsPage> {
           );
         }),
       ),
-    );
-  }
-
-  // Download PDF & Share Action Buttons
-  Widget _buildBottomActionButtons() {
-    final colors = Theme.of(context).colorScheme;
-
-    return Row(
-      children: [
-        // Download PDF Button
-        Expanded(
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Menyiapkan laporan PDF...'),
-                    duration: Duration(seconds: 2),
-                  ),
-                );
-              },
-              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                  border: Border.all(
-                    color: colors.outline.withValues(alpha: 0.25),
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.file_download_outlined,
-                      color: colors.onSurface,
-                      size: 18,
-                    ),
-                    SizedBox(width: 8),
-                    Text(
-                      'Unduh Laporan PDF',
-                      style: TextStyle(
-                        color: colors.onSurface,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-
-        // Share Icon Button
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Membuka dialog bagikan...'),
-                  duration: Duration(seconds: 2),
-                ),
-              );
-            },
-            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                border: Border.all(
-                  color: colors.outline.withValues(alpha: 0.25),
-                ),
-              ),
-              child: Icon(
-                Icons.share_outlined,
-                color: colors.onSurface,
-                size: 18,
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

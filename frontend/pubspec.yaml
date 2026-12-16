@@ -19,6 +19,8 @@ dependencies:
   timezone: ^0.11.2
   shared_preferences: ^2.5.6
   flutter_blue_plus: ^1.35.3
+  pdf: ^3.13.1
+  file_saver: ^0.7.0
 
 dev_dependencies:
   flutter_test:
