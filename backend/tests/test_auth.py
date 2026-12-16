@@ -107,6 +107,46 @@ class AuthApiTest(unittest.TestCase):
             self.client.get("/api/admin/users", headers={"Authorization": f"Bearer {token}"}).status_code, 403
         )
 
+    def test_change_password_requires_current_and_valid_new_password(self):
+        email = f"password-{uuid.uuid4().hex[:8]}@sleepwise.test"
+        registration = self.client.post(
+            "/api/auth/register",
+            json={"nama_lengkap": "Uji Sandi", "email": email, "kata_sandi": self.sandi},
+        )
+        self.assertEqual(registration.status_code, 201, registration.get_json())
+        token = registration.get_json()["data"]["token"]
+        headers = {"Authorization": f"Bearer {token}"}
+        try:
+            wrong = self.client.post(
+                "/api/auth/change-password",
+                headers=headers,
+                json={"current_password": "salah", "new_password": "Baru12345!"},
+            )
+            self.assertEqual(wrong.status_code, 401)
+
+            weak = self.client.post(
+                "/api/auth/change-password",
+                headers=headers,
+                json={"current_password": self.sandi, "new_password": "lemah"},
+            )
+            self.assertEqual(weak.status_code, 400)
+
+            changed = self.client.post(
+                "/api/auth/change-password",
+                headers=headers,
+                json={"current_password": self.sandi, "new_password": "Baru12345!"},
+            )
+            self.assertEqual(changed.status_code, 200, changed.get_json())
+            self.assertEqual(
+                self.client.post(
+                    "/api/auth/login",
+                    json={"email": email, "kata_sandi": "Baru12345!"},
+                ).status_code,
+                200,
+            )
+        finally:
+            db.execute("DELETE FROM users WHERE email = %s", (email,))
+
     def test_6_admin_can_list_users(self):
         db.execute(
             "INSERT INTO users (full_name, email, password_hash, role) VALUES (%s, %s, %s, 'admin')",

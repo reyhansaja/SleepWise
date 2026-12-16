@@ -238,6 +238,40 @@ def forgot_password():
     }), 202
 
 
+@auth_bp.post("/change-password")
+def change_password():
+    user = current_user()
+    if user is None:
+        return _error("token tidak valid atau kedaluwarsa", 401)
+
+    payload = request.get_json(silent=True) or {}
+    current_password = payload.get("current_password")
+    new_password = payload.get("new_password")
+    if not isinstance(current_password, str) or not current_password:
+        return _error("kata sandi saat ini wajib diisi", 400)
+    if not isinstance(new_password, str):
+        return _error("kata sandi baru wajib diisi", 400)
+    errors = _password_errors(new_password)
+    if errors:
+        return jsonify({"status": "error", "error": "validasi gagal", "details": errors}), 400
+
+    stored = db.query_one(
+        "SELECT password_hash FROM users WHERE id = %s", (user["id"],)
+    )
+    if stored is None:
+        return _error("akun tidak ditemukan", 404)
+    if not check_password_hash(stored["password_hash"], current_password):
+        return _error("kata sandi saat ini salah", 401)
+    if check_password_hash(stored["password_hash"], new_password):
+        return _error("kata sandi baru harus berbeda", 400)
+    if db.execute(
+        "UPDATE users SET password_hash = %s WHERE id = %s",
+        (generate_password_hash(new_password), user["id"]),
+    ) is None:
+        return _error("database tidak tersedia", 503)
+    return jsonify({"status": "success", "message": "kata sandi berhasil diubah"})
+
+
 @auth_bp.route("/reset-password", methods=["GET", "POST"])
 def reset_password():
     if not db.available():

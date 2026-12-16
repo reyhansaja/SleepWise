@@ -6,6 +6,7 @@ import 'package:frontend/core/theme/theme_provider.dart';
 import 'package:frontend/core/widgets/section_card.dart';
 import 'package:frontend/core/widgets/sleepwise_logo.dart';
 import '../../../notifications/presentation/providers/notification_provider.dart';
+import '../../../notifications/domain/entities/notification_settings.dart';
 import 'package:frontend/features/auth/data/auth_service.dart';
 import 'package:frontend/features/statistics/data/statistics_provider.dart';
 import 'package:frontend/features/statistics/domain/entities/sleep_stats.dart';
@@ -34,13 +35,16 @@ class ProfilePage extends ConsumerWidget {
                   const SizedBox(height: 16),
                   _buildProfileCard(context, profile),
                   const SizedBox(height: 16),
-                  _buildStatsRow(context, statsAsync.asData?.value ?? SleepStats.empty),
+                  _buildStatsRow(
+                    context,
+                    statsAsync.asData?.value ?? SleepStats.empty,
+                  ),
                   const SizedBox(height: 16),
-                  _buildTargetSection(context),
+                  _buildTargetSection(context, ref),
                   const SizedBox(height: 16),
                   _buildNotificationSection(context, ref),
                   const SizedBox(height: 16),
-                  _buildPrivacySection(context),
+                  _buildPrivacySection(context, ref),
                   const SizedBox(height: 24),
                   _buildLogoutButton(context, ref),
                   const SizedBox(height: 16),
@@ -81,7 +85,10 @@ class ProfilePage extends ConsumerWidget {
                   ),
                   Text(
                     'Profil Sleepwise',
-                    style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
+                    style: TextStyle(
+                      color: colors.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
                   ),
                 ],
               ),
@@ -93,9 +100,7 @@ class ProfilePage extends ConsumerWidget {
               ref.read(themeModeProvider.notifier).toggle();
             },
             icon: Icon(
-              isDarkMode
-                  ? Icons.dark_mode_rounded
-                  : Icons.light_mode_rounded,
+              isDarkMode ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
               color: isDarkMode ? const Color(0xFF60A5FA) : Colors.amber,
             ),
           ),
@@ -106,7 +111,6 @@ class ProfilePage extends ConsumerWidget {
 
   Widget _buildProfileCard(BuildContext context, UserProfile profile) {
     final colors = Theme.of(context).colorScheme;
-
     return SectionCard(
       child: Column(
         children: [
@@ -126,10 +130,7 @@ class ProfilePage extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: AppTheme.primary,
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: colors.surface,
-                      width: 2,
-                    ),
+                    border: Border.all(color: colors.surface, width: 2),
                   ),
                   child: const Icon(
                     Icons.camera_alt,
@@ -165,7 +166,11 @@ class ProfilePage extends ConsumerWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.verified, size: 12, color: AppTheme.success),
+                    const Icon(
+                      Icons.verified,
+                      size: 12,
+                      color: AppTheme.success,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       '${profile.occupation} Terverifikasi',
@@ -247,16 +252,16 @@ class ProfilePage extends ConsumerWidget {
     final scoreStatus = !hasData
         ? 'Belum ada'
         : score >= 80
-            ? 'Optimal'
-            : score >= 60
-                ? 'Cukup'
-                : 'Perlu Perhatian';
+        ? 'Optimal'
+        : score >= 60
+        ? 'Cukup'
+        : 'Perlu Perhatian';
     final durationStr = hasData ? stats.avgDuration.toStringAsFixed(1) : '0.0';
     final durationStatus = !hasData
         ? 'Belum ada'
         : stats.avgDuration >= 7.0
-            ? 'Konsisten'
-            : 'Kurang';
+        ? 'Konsisten'
+        : 'Kurang';
 
     return Row(
       children: [
@@ -378,9 +383,8 @@ class ProfilePage extends ConsumerWidget {
     );
   }
 
-  Widget _buildTargetSection(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
+  Widget _buildTargetSection(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(notificationSettingsProvider);
     return SectionCard(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -389,19 +393,6 @@ class ProfilePage extends ConsumerWidget {
             icon: Icons.track_changes,
             title: 'Target Sirkadian Harian',
             subtitle: 'Parameter acuan algoritma evaluasi',
-            trailing: Row(
-              children: [
-                Text(
-                  'Sesuaikan',
-                  style: TextStyle(
-                    color: colors.onSurfaceVariant,
-                    fontSize: 11,
-                  ),
-                ),
-                SizedBox(width: 4),
-                Icon(Icons.tune, color: colors.onSurfaceVariant, size: 14),
-              ],
-            ),
           ),
           const SizedBox(height: 16),
           // Tambahkan parameter iconColor sesuai warna dari AppTheme
@@ -410,56 +401,56 @@ class ProfilePage extends ConsumerWidget {
             Icons.bedtime,
             'TARGET DURASI',
             '7.5 - 8.5 Jam',
-            Icon(
-              Icons.edit,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              size: 16,
-            ),
+            const SizedBox.shrink(),
             iconColor: AppTheme.primaryLight,
           ),
-          _buildListItem(
-            context,
-            Icons.access_alarm,
-            'JAM REHAT IDEAL',
-            '23:00 WIB',
-            Icon(
-              Icons.edit,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              size: 16,
+          GestureDetector(
+            onTap: () => _editIdealBedtime(context, ref, settings),
+            child: _buildListItem(
+              context,
+              Icons.access_alarm,
+              'JAM REHAT IDEAL',
+              '${settings.idealBedtimeFormatted} WIB',
+              Icon(
+                Icons.edit,
+                size: 16,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              iconColor: AppTheme.warning,
+              isLast: true,
             ),
-            iconColor: AppTheme.warning,
-          ),
-          _buildListItem(
-            context,
-            Icons.coffee,
-            'BATAS KAFEIN SORE',
-            'Maks. 2 Cangkir (15:00)',
-            Icon(
-              Icons.check_circle_outline,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              size: 16,
-            ),
-            iconColor: AppTheme.accentOrange,
-          ),
-          _buildListItem(
-            context,
-            Icons.smartphone,
-            'LAYAR PRA-TIDUR',
-            'Maks. 30 Menit',
-            const Icon(Icons.verified, color: AppTheme.success, size: 16),
-            iconColor: AppTheme.success,
-            isLast: true,
           ),
         ],
       ),
     );
   }
 
+  Future<void> _editIdealBedtime(
+    BuildContext context,
+    WidgetRef ref,
+    NotificationSettings settings,
+  ) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: settings.idealBedtimeHour,
+        minute: settings.idealBedtimeMinute,
+      ),
+      helpText: 'Atur Jam Rehat Ideal',
+    );
+    if (picked == null || !context.mounted) return;
+    await ref
+        .read(notificationSettingsProvider.notifier)
+        .updateIdealBedtime(picked.hour, picked.minute);
+  }
+
   Widget _buildNotificationSection(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(notificationSettingsProvider);
 
     Widget statusBadge(bool enabled, Color color, String timeText) {
-      final badgeColor = enabled ? color : Theme.of(context).colorScheme.onSurfaceVariant;
+      final badgeColor = enabled
+          ? color
+          : Theme.of(context).colorScheme.onSurfaceVariant;
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(
@@ -486,7 +477,8 @@ class ProfilePage extends ConsumerWidget {
             title: 'Notifikasi & Kebiasaan',
             subtitle: 'Pengingat terjadwal harian',
             trailing: GestureDetector(
-              onTap: () => Navigator.pushNamed(context, AppRoutes.notifications),
+              onTap: () =>
+                  Navigator.pushNamed(context, AppRoutes.notifications),
               child: const Row(
                 children: [
                   Text(
@@ -498,30 +490,69 @@ class ProfilePage extends ConsumerWidget {
                     ),
                   ),
                   SizedBox(width: 4),
-                  Icon(Icons.arrow_forward_ios_rounded,
-                      color: AppTheme.primary, size: 12),
+                  Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    color: AppTheme.primary,
+                    size: 12,
+                  ),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 16),
-          GestureDetector(
-            onTap: () => Navigator.pushNamed(context, AppRoutes.notifications),
-            child: Column(
-              children: [
-                _buildListItem(
-                  context,
-                  Icons.smartphone_rounded,
-                  'BATAS LAYAR (DIGITAL SUNSET)',
-                  'Jadwal harian • tersisa 15 mnt sebelum tidur',
-                  statusBadge(
-                    settings.digitalSunsetEnabled,
-                    AppTheme.accentOrange,
-                    settings.digitalSunsetTimeFormatted,
-                  ),
-                  iconColor: AppTheme.accentOrange,
+          Column(
+            children: [
+              _buildListItem(
+                context,
+                Icons.smartphone_rounded,
+                'PENGINGAT KURANGI LAYAR',
+                '${settings.digitalSunsetLeadMinutes} menit sebelum tidur • ${settings.digitalSunsetTimeFormatted}',
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    PopupMenuButton<int>(
+                      tooltip: 'Atur jeda pengingat',
+                      initialValue: settings.digitalSunsetLeadMinutes,
+                      onSelected: (minutes) => ref
+                          .read(notificationSettingsProvider.notifier)
+                          .updateDigitalSunsetLeadMinutes(minutes),
+                      itemBuilder: (_) => [
+                        for (final minutes
+                            in NotificationSettings
+                                .allowedDigitalSunsetLeadMinutes)
+                          PopupMenuItem(
+                            value: minutes,
+                            child: Text('$minutes menit sebelum tidur'),
+                          ),
+                      ],
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Text(
+                          '${settings.digitalSunsetLeadMinutes} mnt',
+                          style: TextStyle(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Switch.adaptive(
+                      value: settings.digitalSunsetEnabled,
+                      activeTrackColor: AppTheme.accentOrange,
+                      onChanged: (enabled) => ref
+                          .read(notificationSettingsProvider.notifier)
+                          .toggleDigitalSunset(enabled),
+                    ),
+                  ],
                 ),
-                _buildListItem(
+                iconColor: AppTheme.accentOrange,
+              ),
+              GestureDetector(
+                onTap: () =>
+                    Navigator.pushNamed(context, AppRoutes.notifications),
+                child: _buildListItem(
                   context,
                   Icons.local_fire_department_rounded,
                   'STREAK TIDUR TEPAT WAKTU',
@@ -534,15 +565,15 @@ class ProfilePage extends ConsumerWidget {
                   iconColor: const Color(0xFFFF5252),
                   isLast: true,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _buildPrivacySection(BuildContext context) {
+  Widget _buildPrivacySection(BuildContext context, WidgetRef ref) {
     return SectionCard(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -553,34 +584,11 @@ class ProfilePage extends ConsumerWidget {
             subtitle: 'Kendali data sensor dan integrasi akun',
           ),
           const SizedBox(height: 16),
-          _buildListItem(
-            context,
-            Icons.download,
-            'Ekspor Prediksi & Riwayat',
-            'Unduh laporan format CSV atau PDF',
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'PDF/CSV',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontSize: 10,
-                  ),
-                ),
-                SizedBox(width: 4),
-                Icon(
-                  Icons.chevron_right,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  size: 16,
-                ),
-              ],
-            ),
-            iconColor: AppTheme.primaryLight, // Tambahkan warna di sini
-          ),
           Consumer(
             builder: (context, ref, _) {
-              final connected = ref.watch(userProfileProvider).isWearableConnected;
+              final connected = ref
+                  .watch(userProfileProvider)
+                  .isWearableConnected;
               final statusColor = connected
                   ? AppTheme.success
                   : Theme.of(context).colorScheme.onSurfaceVariant;
@@ -621,17 +629,20 @@ class ProfilePage extends ConsumerWidget {
               );
             },
           ),
-          _buildListItem(
-            context,
-            Icons.vpn_key,
-            'Keamanan & Autentikasi',
-            'Ganti kata sandi & 2FA',
-            Icon(
-              Icons.chevron_right,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              size: 16,
+          GestureDetector(
+            onTap: () => _showChangePasswordDialog(context, ref),
+            child: _buildListItem(
+              context,
+              Icons.vpn_key,
+              'Ganti Kata Sandi',
+              'Perbarui kata sandi akun',
+              Icon(
+                Icons.chevron_right,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                size: 16,
+              ),
+              iconColor: AppTheme.accentBlue,
             ),
-            iconColor: AppTheme.accentBlue, // Menambahkan warna biru
           ),
           GestureDetector(
             onTap: () => Navigator.pushNamed(context, AppRoutes.onboarding),
@@ -749,6 +760,125 @@ class ProfilePage extends ConsumerWidget {
     );
   }
 
+  Future<void> _showChangePasswordDialog(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final current = TextEditingController();
+    final next = TextEditingController();
+    final confirm = TextEditingController();
+    var busy = false;
+    String? error;
+    try {
+      final changed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('Ganti Kata Sandi'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: current,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Kata sandi saat ini',
+                  ),
+                ),
+                TextField(
+                  controller: next,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Kata sandi baru',
+                  ),
+                ),
+                TextField(
+                  controller: confirm,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Ulangi kata sandi baru',
+                  ),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: busy
+                    ? null
+                    : () => Navigator.pop(dialogContext, false),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        if (next.text != confirm.text) {
+                          setDialogState(
+                            () => error = 'Konfirmasi kata sandi tidak sama.',
+                          );
+                          return;
+                        }
+                        setDialogState(() {
+                          busy = true;
+                          error = null;
+                        });
+                        try {
+                          final token = ref.read(authSessionProvider)?.token;
+                          if (token == null || token.isEmpty) {
+                            throw AuthException(
+                              'Sesi login berakhir. Silakan masuk kembali.',
+                            );
+                          }
+                          await ref
+                              .read(authApiProvider)
+                              .changePassword(
+                                token,
+                                currentPassword: current.text,
+                                newPassword: next.text,
+                              );
+                          if (dialogContext.mounted) {
+                            Navigator.pop(dialogContext, true);
+                          }
+                        } catch (exception) {
+                          setDialogState(() {
+                            error = exception.toString();
+                            busy = false;
+                          });
+                        }
+                      },
+                child: busy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Simpan'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (changed == true && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Kata sandi berhasil diubah.')),
+        );
+      }
+    } finally {
+      current.dispose();
+      next.dispose();
+      confirm.dispose();
+    }
+  }
+
   void _showWearableSheet(BuildContext context, WidgetRef ref, bool connected) {
     showModalBottomSheet<void>(
       context: context,
@@ -773,7 +903,9 @@ class ProfilePage extends ConsumerWidget {
                       children: [
                         Icon(
                           Icons.bluetooth_connected,
-                          color: isConn ? AppTheme.success : colors.onSurfaceVariant,
+                          color: isConn
+                              ? AppTheme.success
+                              : colors.onSurfaceVariant,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -802,18 +934,27 @@ class ProfilePage extends ConsumerWidget {
                       Text(
                         'Detak Jantung: ${ble.heartRate != null ? '${ble.heartRate} bpm' : 'Menunggu sensor...'}'
                         '  •  Langkah: ${ble.dailySteps ?? '—'}',
-                        style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.onSurfaceVariant,
+                        ),
                       ),
                     ] else
                       Text(
                         'Pindai smartwatch terdekat lewat Bluetooth LE (layanan Heart Rate 0x180D).',
-                        style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.onSurfaceVariant,
+                        ),
                       ),
                     if (ble.error != null) ...[
                       const SizedBox(height: 8),
                       Text(
                         ble.error!,
-                        style: const TextStyle(fontSize: 12, color: AppTheme.warning),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.warning,
+                        ),
                       ),
                     ],
                     if (!ble.isConnected && ble.devices.isNotEmpty) ...[
@@ -830,22 +971,34 @@ class ProfilePage extends ConsumerWidget {
                               dense: true,
                               contentPadding: EdgeInsets.zero,
                               leading: const Icon(Icons.watch),
-                              title: Text(item.name, style: const TextStyle(fontSize: 13)),
-                              subtitle: Text('${item.id} (${item.rssi} dBm)',
-                                  style: const TextStyle(fontSize: 11)),
+                              title: Text(
+                                item.name,
+                                style: const TextStyle(fontSize: 13),
+                              ),
+                              subtitle: Text(
+                                '${item.id} (${item.rssi} dBm)',
+                                style: const TextStyle(fontSize: 11),
+                              ),
                               trailing: ble.isConnecting
                                   ? const SizedBox(
                                       width: 16,
                                       height: 16,
-                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
                                     )
-                                  : const Text('Hubungkan',
+                                  : const Text(
+                                      'Hubungkan',
                                       style: TextStyle(
-                                          color: AppTheme.primaryLight,
-                                          fontWeight: FontWeight.w600)),
+                                        color: AppTheme.primaryLight,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
                               onTap: ble.isConnecting
                                   ? null
-                                  : () => ref.read(bleWearableProvider.notifier).connect(item),
+                                  : () => ref
+                                        .read(bleWearableProvider.notifier)
+                                        .connect(item),
                             );
                           },
                         ),
@@ -856,23 +1009,33 @@ class ProfilePage extends ConsumerWidget {
                       width: double.infinity,
                       child: ble.isConnected
                           ? OutlinedButton(
-                              onPressed: () =>
-                                  ref.read(bleWearableProvider.notifier).disconnect(),
+                              onPressed: () => ref
+                                  .read(bleWearableProvider.notifier)
+                                  .disconnect(),
                               child: const Text('Putuskan Koneksi'),
                             )
                           : ElevatedButton.icon(
                               onPressed: ble.isScanning
                                   ? null
-                                  : () => ref.read(bleWearableProvider.notifier).startScan(),
+                                  : () => ref
+                                        .read(bleWearableProvider.notifier)
+                                        .startScan(),
                               icon: ble.isScanning
                                   ? const SizedBox(
                                       width: 16,
                                       height: 16,
-                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
                                     )
-                                  : const Icon(Icons.bluetooth_searching, size: 18),
+                                  : const Icon(
+                                      Icons.bluetooth_searching,
+                                      size: 18,
+                                    ),
                               label: Text(
-                                ble.isScanning ? 'Memindai...' : 'Cari Smartwatch (BLE)',
+                                ble.isScanning
+                                    ? 'Memindai...'
+                                    : 'Cari Smartwatch (BLE)',
                               ),
                             ),
                     ),
