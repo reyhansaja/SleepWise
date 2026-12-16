@@ -5,8 +5,9 @@ __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
 
-# Environment backend
+# Environment backend & Docker
 backend/.env
+.env.docker
 
 # Web training (React + Vite)
 web/node_modules/

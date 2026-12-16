@@ -1,0 +1,17 @@
+.git
+.venv
+venv
+__pycache__
+*.pyc
+frontend
+e2e
+web/node_modules
+web/dist
+backend/uploads/*
+ml/models/runs/*
+ml/data
+ml/notebooks
+ml/reports
+.env
+.env.docker
+backend/.env
